@@ -316,157 +316,285 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     }
   }
 
-  String _evName(String n) {
-    if (n.startsWith('SHIP-NOTE_')) return 'ໃບນຳສົ່ງ · ${n.substring(10)}';
-    if (n.startsWith('SHIP-PHOTO_')) return 'ຮູບເຄື່ອງສົ່ງ · ${n.substring(11)}';
-    return n;
+  static const _grpName = <int, String>{
+    2: 'ເອກະສານທີ່ເຊັນ',
+    3: 'ອະນຸມັດ',
+    4: 'ສົ່ງ ແລະ ຮັບເຄື່ອງ',
+    5: 'ຕິດຕັ້ງ',
+    6: 'ສົ່ງຄືນ',
+    7: 'HQ ຮັບຄືນ',
+  };
+  static const _dotName = <int, String>{
+    2: 'ເອກະສານ',
+    3: 'ອະນຸມັດ',
+    4: 'ສົ່ງ/ຮັບ',
+    5: 'ຕິດຕັ້ງ',
+    6: 'ສົ່ງຄືນ',
+    7: 'ປິດເຄດ',
+  };
+
+  Widget _dot(int s) {
+    final cs = Theme.of(context).colorScheme;
+    final mut = Theme.of(context).hintColor.withValues(alpha: 0.4);
+    final closed = _status == 'closed';
+    final done = closed || s < _stage;
+    final cur = !closed && s == _stage;
+    final c = done ? Colors.green : (cur ? cs.primary : mut);
+    final left = s == 2
+        ? Colors.transparent
+        : ((done || cur) ? Colors.green : mut);
+    final right = s == 7 ? Colors.transparent : (done ? Colors.green : mut);
+    return Column(children: [
+      Row(children: [
+        Expanded(child: Container(height: 2, color: left)),
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: (done || cur) ? c : null,
+            border: Border.all(color: c, width: 2),
+          ),
+          child: done
+              ? const Icon(Icons.check, size: 15, color: Colors.white)
+              : Text('$s',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cur ? cs.onPrimary : mut)),
+        ),
+        Expanded(child: Container(height: 2, color: right)),
+      ]),
+      const SizedBox(height: 4),
+      Text(_dotName[s] ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: 10,
+              fontWeight: cur ? FontWeight.w700 : FontWeight.w400,
+              color: cur ? cs.primary : null)),
+    ]);
   }
 
-  Widget _tl(Widget marker, Widget content, double top, bool line) {
-    final lineC = Theme.of(context).hintColor.withValues(alpha: 0.35);
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          width: 36,
-          child: Stack(alignment: Alignment.topCenter, children: [
-            if (line)
-              Positioned.fill(
-                  child: Align(
-                      alignment: Alignment.center,
-                      child: Container(width: 2, color: lineC))),
-            Padding(padding: EdgeInsets.only(top: top), child: marker),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Expanded(child: content),
-      ]),
+  Widget _stepper() => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (var s = 2; s <= 7; s++) Expanded(child: _dot(s))]);
+
+  Widget _thumb(Map<String, dynamic> d) {
+    final mut = Theme.of(context).hintColor;
+    final name = '${d['name'] ?? ''}';
+    final isNote = name.startsWith('SHIP-NOTE_');
+    final isPhoto = name.startsWith('SHIP-PHOTO_');
+    final shown = isNote
+        ? name.substring(10)
+        : (isPhoto ? name.substring(11) : name);
+    final ext =
+        shown.contains('.') ? shown.split('.').last.toUpperCase() : 'FILE';
+    final isImg = '${d['mime'] ?? ''}'.startsWith('image/');
+    return SizedBox(
+      width: 76,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => _open(d),
+        child: Column(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(children: [
+              isImg
+                  ? Image.network(productImageUrl('${d['url'] ?? ''}'),
+                      width: 76,
+                      height: 76,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                          width: 76,
+                          height: 76,
+                          color: mut.withValues(alpha: 0.12),
+                          child: const Icon(Icons.broken_image_outlined)))
+                  : Container(
+                      width: 76,
+                      height: 76,
+                      color: mut.withValues(alpha: 0.12),
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.description_outlined, size: 28),
+                            Text(ext, style: const TextStyle(fontSize: 11)),
+                          ])),
+              if (isNote || isPhoto)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    color: Colors.black54,
+                    padding: const EdgeInsets.symmetric(vertical: 1),
+                    child: Text(isNote ? 'ໃບນຳສົ່ງ' : 'ເຄື່ອງສົ່ງ',
+                        textAlign: TextAlign.center,
+                        style:
+                            const TextStyle(fontSize: 9, color: Colors.white)),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 2),
+          Text(shown,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10)),
+        ]),
+      ),
     );
   }
 
-  List<Widget> _groups() {
+  List<Widget> _files() {
     final mut = Theme.of(context).hintColor;
-    final primary = Theme.of(context).colorScheme.primary;
-    const ok = Colors.green;
-    const icons = <int, IconData>{
-      2: Icons.upload_file,
-      3: Icons.hourglass_top_outlined,
-      4: Icons.local_shipping_outlined,
-      5: Icons.build_outlined,
-      6: Icons.undo,
-      7: Icons.task_alt,
-    };
     final by = <int, List<Map<String, dynamic>>>{};
     for (final d in _docs) {
       final s = int.tryParse('${d['stage'] ?? ''}') ?? 2;
       by.putIfAbsent(s, () => <Map<String, dynamic>>[]).add(d);
     }
-    final items = <(Widget, Widget, double)>[];
+    final out = <Widget>[];
     for (var s = 7; s >= 2; s--) {
-      final list = List<Map<String, dynamic>>.from(by[s] ?? const []);
-      if (s > _stage && list.isEmpty) continue;
+      final list = by[s];
+      if (list == null || list.isEmpty) continue;
       list.sort((x, y) => '${y['at']}'.compareTo('${x['at']}'));
-      final done = list.isNotEmpty;
-      final isCur = s == _stage;
-      final c = done ? ok : (isCur ? primary : mut);
-      items.add((
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: done ? ok : c.withValues(alpha: 0.15)),
-          child: Icon(done ? Icons.check : icons[s],
-              size: 17, color: done ? Colors.white : c),
-        ),
-        SizedBox(
-          height: 28,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(wdStageLabel(s),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: isCur ? FontWeight.w700 : FontWeight.w600,
-                    color: isCur ? c : (done ? null : mut))),
-          ),
-        ),
-        0,
+      final last = list.first;
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Row(children: [
+          const Icon(Icons.folder_outlined, size: 18),
+          const SizedBox(width: 6),
+          Expanded(
+              child: Text('${_grpName[s]} (${list.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
+        ]),
       ));
-      if (list.isEmpty) {
-        items.add((
-          Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle, color: mut.withValues(alpha: 0.5))),
-          Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(s > _stage ? 'ຍັງບໍ່ເຖິງຂັ້ນນີ້' : 'ບໍ່ມີເອກະສານ',
-                  style: TextStyle(color: mut, fontSize: 13))),
-          14,
-        ));
-      }
-      for (final d in list) {
-        final w = _wdWhen(d['at']);
-        final date = w.length >= 10 ? w.substring(0, 10) : w;
-        final time = w.length >= 16 ? w.substring(11, 16) : '';
-        items.add((
-          Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle, color: mut.withValues(alpha: 0.6))),
-          InkWell(
-            onTap: () => _open(d),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                _leading(d),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(_evName('${d['name'] ?? ''}'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13)),
-                      Text('${d['by'] ?? ''}',
-                          style: TextStyle(color: mut, fontSize: 11)),
-                    ])),
-                const SizedBox(width: 8),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(date, style: TextStyle(color: mut, fontSize: 12)),
-                  Text(time, style: TextStyle(color: mut, fontSize: 12)),
-                ]),
-              ]),
-            ),
-          ),
-          20,
-        ));
-      }
+      out.add(Padding(
+        padding: const EdgeInsets.only(left: 24, top: 2),
+        child: Text('${last['by'] ?? ''} · ${_wdWhen(last['at'])}',
+            style: TextStyle(color: mut, fontSize: 11)),
+      ));
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final d in list) _thumb(d),
+        ]),
+      ));
     }
-    return [
-      const SizedBox(height: 4),
-      for (var k = 0; k < items.length; k++)
-        _tl(items[k].$1, items[k].$2, items[k].$3, k < items.length - 1),
-    ];
+    return out;
   }
 
-  Widget _leading(Map<String, dynamic> d) {
-    final mime = '${d['mime'] ?? ''}';
-    if (mime.startsWith('image/')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Image.network(productImageUrl('${d['url'] ?? ''}'),
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
-      );
-    }
-    return const Icon(Icons.description_outlined, size: 32);
+  Widget _action() {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: cs.primaryContainer.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('ຕອນນີ້: ${wdStageLabel(_stage)}',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        if (_stage >= 4 && _stage <= 6) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              avatar: const Icon(Icons.warning_amber_rounded, size: 18),
+              label: const Text('ມີບັນຫາ'),
+              selected: _problem,
+              onSelected: _busy
+                  ? null
+                  : (v) {
+                      setState(() => _problem = v);
+                      if (!v) _noteC.clear();
+                    },
+            ),
+          ),
+          if (_problem) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _noteC,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                  labelText: 'ໝາຍເຫດ (ບັນຫາທີ່ພົບ)',
+                  border: OutlineInputBorder()),
+            ),
+          ],
+          const SizedBox(height: 8),
+        ],
+        if (_pending.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (var i = 0; i < _pending.length; i++)
+                InputChip(
+                  avatar: const Icon(Icons.attach_file, size: 16),
+                  label: Text(_pending[i].name),
+                  onDeleted:
+                      _busy ? null : () => setState(() => _pending.removeAt(i)),
+                ),
+            ]),
+          ),
+        if (_error != null)
+          Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(_error!,
+                  style: const TextStyle(color: Colors.redAccent))),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : _pick,
+              icon: const Icon(Icons.add),
+              label: const Text('ເລືອກເອກະສານ'),
+            ),
+          ),
+          if (_pending.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _upload,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.cloud_upload_outlined),
+                label: const Text('ອັບໂຫຼດ'),
+              ),
+            ),
+          ],
+        ]),
+      ]),
+    );
+  }
+
+  Widget _hint() {
+    final mut = Theme.of(context).hintColor;
+    final shipped = '${widget.w['shippedAt'] ?? ''}'.isNotEmpty;
+    final t = _status == 'closed'
+        ? 'ປິດເຄດແລ້ວ ບໍ່ສາມາດອັບເພີ່ມ'
+        : (_stage == 3
+            ? 'ລໍຖ້າອະນຸມັດ (HQ / Admin)'
+            : (_stage == 4 && !shipped
+                ? 'ລໍຖ້າ HQ ສົ່ງອາໄຫຼ່'
+                : (_stage == 7
+                    ? 'ລໍຖ້າ HQ ຮັບຄືນ ແລະ ປິດເຄດ'
+                    : 'ຂັ້ນ $_stage · ຂັ້ນນີ້ບໍ່ແມ່ນສິດຂອງທ່ານ')));
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: mut.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.info_outline, size: 18, color: mut),
+        const SizedBox(width: 8),
+        Expanded(child: Text(t, style: TextStyle(color: mut))),
+      ]),
+    );
   }
 
   @override
@@ -496,89 +624,28 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                  [if (by.isNotEmpty) 'ຜູ້ກວດ: $by', if (note.isNotEmpty) 'ໝາຍເຫດ: $note']
-                      .join('  ·  '),
+                  [
+                    if (by.isNotEmpty) 'ຜູ້ກວດ: $by',
+                    if (note.isNotEmpty) 'ໝາຍເຫດ: $note'
+                  ].join('  ·  '),
                   style: TextStyle(color: mut)),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
+          _stepper(),
+          if (_mayUpload) _action() else _hint(),
+          const SizedBox(height: 18),
+          Text('ໄຟລ໌ທີ່ອັບແລ້ວ (${_docs.length})',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           if (_loading)
             const Padding(
                 padding: EdgeInsets.all(12),
                 child: Center(child: CircularProgressIndicator()))
           else if (_docs.isEmpty)
             Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.only(top: 8),
                 child: Text('ຍັງບໍ່ມີເອກະສານ', style: TextStyle(color: mut)))
           else
-            ..._groups(),
-          Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                  _mayUpload
-                      ? wdStageLabel(_stage)
-                      : (_status == 'closed'
-                          ? 'ປິດເຄດແລ້ວ ບໍ່ສາມາດອັບເພີ່ມ'
-                          : (_stage == 3 ? 'ລໍຖ້າອະນຸມັດ (HQ / Admin)' : (_stage == 4 && '${widget.w['shippedAt'] ?? ''}'.isEmpty ? 'ລໍຖ້າ HQ ສົ່ງອາໄຫຼ່' : (_stage == 7 ? 'ລໍຖ້າ HQ ຮັບຄືນ ແລະ ປິດເຄດ' : 'ຂັ້ນ $_stage · ຂັ້ນນີ້ບໍ່ແມ່ນສິດຂອງທ່ານ')))),
-                  style: TextStyle(color: mut))),
-          if (_mayUpload) ...[
-            const SizedBox(height: 8),
-            if (_stage >= 4 && _stage <= 6) ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('ມີບັນຫາ'),
-                value: _problem,
-                onChanged: _busy ? null : (v) => setState(() => _problem = v),
-              ),
-              TextField(
-                controller: _noteC,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                    labelText: 'ໝາຍເຫດ (ບັນຫາທີ່ພົບ)',
-                    border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 8),
-            ],
-            if (_pending.isNotEmpty)
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (var i = 0; i < _pending.length; i++)
-                  InputChip(
-                    avatar: const Icon(Icons.attach_file, size: 16),
-                    label: Text(_pending[i].name),
-                    onDeleted:
-                        _busy ? null : () => setState(() => _pending.removeAt(i)),
-                  ),
-              ]),
-            if (_error != null)
-              Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _pick,
-                  icon: const Icon(Icons.add),
-                  label: const Text('ເລືອກເອກະສານ'),
-                ),
-              ),
-              if (_pending.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : _upload,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.cloud_upload_outlined),
-                    label: const Text('ອັບໂຫຼດ'),
-                  ),
-                ),
-              ],
-            ]),
-          ],
+            ..._files(),
         ]),
       ),
     );
