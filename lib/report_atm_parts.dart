@@ -955,23 +955,68 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         ]);
       });
     }
+    final usedPool = <String, List<List<dynamic>>>{};
+    for (final u in _used) {
+      final uk = '${pick(u, ['poNo'])}|${pick(u, ['productId'])}';
+      usedPool
+          .putIfAbsent(uk, () => <List<dynamic>>[])
+          .add(<dynamic>[u, _v(u['qty']).round()]);
+    }
     if (capOn && (_ptype == 'FULL') == false) {
       for (final e in _itemsAll) {
         final pid = pick(e, ['productId']);
         if ((_ptById[pid] ?? 'FULL') == 'PARTIAL') {
           final po = grnPoAll['${e['grnId']}'] ?? '';
           if (poOk(po) == false) continue;
-          ents.add(make(e, 'Stock', po, _v(e['amount']), 0, ''));
+          final q = _v(e['qty']).round();
+          if (q > 15 || q < 1) {
+            ents.add(make(e, 'Stock', po, _v(e['amount']), 0, ''));
+            continue;
+          }
+          var left = q;
+          for (final pe in usedPool['$po|$pid'] ?? <List<dynamic>>[]) {
+            final u = pe[0];
+            final uq = _v(u['qty']).round();
+            while ((pe[1] as int) > 0 && left > 0) {
+              final row = make(u, pick(u, ['atmId']), po, 0,
+                  _v(u['amount']) / (uq < 1 ? 1 : uq),
+                  pick(u, ['terminalBarcode']));
+              row[4] = '1';
+              ents.add(row);
+              pe[1] = (pe[1] as int) - 1;
+              left--;
+            }
+          }
+          for (var i = 0; i < left; i++) {
+            final row = make(e, 'Stock', po, 0, 0, '');
+            row[4] = '1';
+            ents.add(row);
+          }
         }
       }
     }
-    debugPrint('[ATMPARTS] hidden extra terminals=$hidden');
+    var leftN = 0;
+    usedPool.forEach((uk, list) {
+      for (final pe in list) {
+        final rem = pe[1] as int;
+        if (rem <= 0) continue;
+        final u = pe[0];
+        final uq = _v(u['qty']).round();
+        final upo = pick(u, ['poNo']);
+        if (poOk(upo) == false) continue;
+        final row = make(u, pick(u, ['atmId']), upo, 0,
+            _v(u['amount']) * rem / (uq < 1 ? 1 : uq),
+            pick(u, ['terminalBarcode']));
+        row[4] = '$rem';
+        ents.add(row);
+        leftN += rem;
+      }
+    });
+    debugPrint(
+        '[ATMPARTS] hidden extra terminals=$hidden used leftover units=$leftN');
     debugPrint(
         '[ATMPARTS] table items=${_items.length} used=${_used.length} pos=${_pos.length} ents=${ents.length}');
-    for (final u in _used) {
-      ents.add(make(u, pick(u, ['atmId']), pick(u, ['poNo']), 0,
-          _v(u['amount']), pick(u, ['terminalBarcode'])));
-    }
+
     if (ents.isEmpty) {
       return Padding(
           padding: const EdgeInsets.all(32),

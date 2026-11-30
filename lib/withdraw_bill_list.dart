@@ -15,6 +15,7 @@ class _StepTile {
 const _kTiles = <_StepTile>[
   _StepTile('s2', 'ອັບເອກະສານ', Icons.upload_file),
   _StepTile('s3', 'ລໍຖ້າອະນຸມັດ', Icons.hourglass_top_outlined),
+  _StepTile('s4s', 'ສົ່ງອາໄຫຼ່', Icons.local_shipping_outlined),
   _StepTile('s4', 'ຮັບເຄື່ອງ', Icons.inventory_2_outlined),
   _StepTile('s5', 'ຕິດຕັ້ງ', Icons.build_outlined),
   _StepTile('s6', 'ສົ່ງຄືນ', Icons.undo),
@@ -61,6 +62,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     if (st == 'requested') {
       return sg == 3 ? 's3' : 's2';
     }
+    if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) return 's4s';
     if (sg >= 4 && sg <= 7) return 's$sg';
     return 'other';
   }
@@ -182,6 +184,9 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     } else if (st == 'requested') {
       label = hasReject ? 'ບໍ່ອະນຸມັດ' : 'ອັບເອກະສານ';
       color = hasReject ? Colors.red : Colors.grey;
+    } else if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) {
+      label = 'ສົ່ງອາໄຫຼ່';
+      color = Colors.teal;
     } else if (sg == 4) {
       label = 'ຮັບເຄື່ອງ';
       color = Colors.blue;

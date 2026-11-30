@@ -457,10 +457,10 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
     }
   }
 
-  Future<void> _sticker() async {
+  Future<void> _sticker({bool ship = false}) async {
     final canSet = Api.can('WD_S3') || Api.can('WD_S6');
     final sg = int.tryParse('${_d['stage'] ?? ''}') ?? 0;
-    var back = sg >= 6;
+    var back = ship ? false : sg >= 6;
     final from = '${_d['branchName'] ?? ''}';
     final to = '${_d['requestBranchName'] ?? _d['branchName'] ?? ''}';
     String firstOf(List<String> xs) {
@@ -480,18 +480,20 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
         final fromName = back ? to : from;
         final toName = back ? from : to;
         return AlertDialog(
-          title: const Text('ສະຕິກເກີ'),
+          title: Text(ship ? 'ສົ່ງອາໄຫຼ່ໃຫ້ສາຂາ' : 'ສະຕິກເກີ'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('ສົ່ງໄປ')),
-                  ButtonSegment(value: true, label: Text('ສົ່ງຄືນ')),
-                ],
-                selected: {back},
-                onSelectionChanged: (s) => setD(() => back = s.first),
-              ),
-              const SizedBox(height: 12),
+              if (ship == false) ...[
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('ສົ່ງໄປ')),
+                    ButtonSegment(value: true, label: Text('ສົ່ງຄືນ')),
+                  ],
+                  selected: {back},
+                  onSelectionChanged: (s) => setD(() => back = s.first),
+                ),
+                const SizedBox(height: 12),
+              ],
               Text('$fromName  ->  $toName'),
               const SizedBox(height: 12),
               TextField(
@@ -525,7 +527,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
                 child: const Text('ຍົກເລີກ')),
             FilledButton(
                 onPressed: () => Navigator.pop(c2, true),
-                child: const Text('ພິມ')),
+                child: Text(ship ? 'ສົ່ງ ແລະ ພິມສະຕິກເກີ' : 'ພິມ')),
           ],
         );
       }),
@@ -533,10 +535,21 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
     if (ok != true) return;
     setState(() => _busy = true);
     try {
-      final d = Map<String, dynamic>.from(_d);
+      var d = Map<String, dynamic>.from(_d);
       d['senderPhone'] = pa.text.trim();
       d['receiverPhone'] = pb.text.trim();
-      if (canSet) {
+      if (ship) {
+        await Api.post('/withdrawals/${_d['id']}/ship', {
+          'senderPhone': pa.text.trim(),
+          'receiverPhone': pb.text.trim(),
+        });
+        await _reloadD();
+        d = Map<String, dynamic>.from(_d);
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('ສົ່ງອາໄຫຼ່ແລ້ວ')));
+        }
+      } else if (canSet) {
         await Api.post('/withdrawals/${_d['id']}/sticker', {
           'senderPhone': pa.text.trim(),
           'receiverPhone': pb.text.trim(),
@@ -650,10 +663,20 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
           } else {
             items = [folder, prn, shr];
           }
+          final shipped = '${_d['shippedAt'] ?? ''}'.isNotEmpty;
+          final needShip = st == 'open' && sg == 4 && shipped == false;
           final stk = PlanNavItem(Icons.local_shipping_outlined, 'ສະຕິກເກີ',
               _busy ? null : _sticker);
+          final shipBtn = PlanNavItem(Icons.local_shipping_outlined, 'ສົ່ງອາໄຫຼ່',
+              _busy ? null : () => _sticker(ship: true));
           final showStk = (st == 'open' || st == 'closed') && sg >= 4;
-          return PlanNav(items: showStk ? [...items, stk] : items);
+          final List<PlanNavItem> out;
+          if (needShip) {
+            out = Api.can('WD_S3') ? [folder, shipBtn, prn, shr] : [folder, prn, shr];
+          } else {
+            out = showStk ? [...items, stk] : items;
+          }
+          return PlanNav(items: out);
         },
       ),
     );

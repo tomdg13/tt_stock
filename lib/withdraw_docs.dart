@@ -59,7 +59,7 @@ Color wdDocStatusColor(String s) => s == 'submitted'
 String wdStageLabel(int s) => const {
       2: 'ຂັ້ນ 2 · ອັບເອກະສານທີ່ເຊັນແລ້ວ',
       3: 'ຂັ້ນ 3 · HQ ອະນຸມັດ (ອັບໃບສົ່ງເຄື່ອງໄດ້)',
-      4: 'ຂັ້ນ 4 · ສາຂາຮັບເຄື່ອງ (ຮູບເຄື່ອງທີ່ໄດ້ຮັບ)',
+      4: 'ຂັ້ນ 4 · HQ ສົ່ງອາໄຫຼ່ ແລະ ສາຂາຮັບເຄື່ອງ (ຮູບ)',
       5: 'ຂັ້ນ 5 · ຕິດຕັ້ງ (ຮູບເຄື່ອງທີ່ຕິດຕັ້ງ)',
       6: 'ຂັ້ນ 6 · ສົ່ງອາໄຫຼ່ມີບັນຫາກັບ (ຮູບ)',
       7: 'ຂັ້ນ 7 · HQ ຮັບຄືນ ແລະ ປິດເຄດ (ຮູບ)',
@@ -73,6 +73,7 @@ String wdStageStatusLabel(Map<String, dynamic> w) {
     if (sg == 3) return 'ລໍຖ້າອະນຸມັດ';
     return '${w['rejectNote'] ?? ''}'.isNotEmpty ? 'ບໍ່ອະນຸມັດ' : 'ອັບເອກະສານ';
   }
+  if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) return 'ສົ່ງອາໄຫຼ່';
   const m = {4: 'ຮັບເຄື່ອງ', 5: 'ຕິດຕັ້ງ', 6: 'ສົ່ງຄືນ', 7: 'HQ ຮັບຄືນ'};
   return m[sg] ?? 'ເປີດຢູ່';
 }
@@ -85,6 +86,7 @@ Color wdStageStatusColor(Map<String, dynamic> w) {
     if (sg == 3) return Colors.orange;
     return '${w['rejectNote'] ?? ''}'.isNotEmpty ? Colors.red : Colors.grey;
   }
+  if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) return Colors.teal;
   if (sg == 7) return Colors.deepPurple;
   if (sg >= 4 && sg <= 6) return Colors.blue;
   return Colors.grey;
@@ -126,7 +128,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
       _status != 'closed' &&
       _stage >= 2 &&
       _stage <= 7 &&
-      Api.can('WD_S$_stage');
+      Api.can('WD_S$_stage') &&
+      (_stage != 4 || '${widget.w['shippedAt'] ?? ''}'.isNotEmpty);
 
   @override
   void initState() {
@@ -428,7 +431,7 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
                       ? wdStageLabel(_stage)
                       : (_status == 'closed'
                           ? 'ປິດເຄດແລ້ວ ບໍ່ສາມາດອັບເພີ່ມ'
-                          : (_stage == 3 ? 'ລໍຖ້າອະນຸມັດ (HQ / Admin)' : (_stage == 7 ? 'ລໍຖ້າ HQ ຮັບຄືນ ແລະ ປິດເຄດ' : 'ຂັ້ນ $_stage · ຂັ້ນນີ້ບໍ່ແມ່ນສິດຂອງທ່ານ'))),
+                          : (_stage == 3 ? 'ລໍຖ້າອະນຸມັດ (HQ / Admin)' : (_stage == 4 && '${widget.w['shippedAt'] ?? ''}'.isEmpty ? 'ລໍຖ້າ HQ ສົ່ງອາໄຫຼ່' : (_stage == 7 ? 'ລໍຖ້າ HQ ຮັບຄືນ ແລະ ປິດເຄດ' : 'ຂັ້ນ $_stage · ຂັ້ນນີ້ບໍ່ແມ່ນສິດຂອງທ່ານ')))),
                   style: TextStyle(color: mut))),
           if (_mayUpload) ...[
             const SizedBox(height: 8),
@@ -869,7 +872,8 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
     return '${_w['status']}' != 'closed' &&
         sg >= 2 &&
         sg <= 7 &&
-        Api.can('WD_S$sg');
+        Api.can('WD_S$sg') &&
+        (sg != 4 || '${_w['shippedAt'] ?? ''}'.isNotEmpty);
   }
 
   Future<void> _reloadW() async {
