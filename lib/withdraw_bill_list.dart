@@ -285,13 +285,13 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                   _filter.isEmpty ? null : () => setState(() => _filter = ''),
               child: const Text('ເບິ່ງທັງໝົດ ›')),
         ]),
-        LayoutBuilder(builder: (context, cons) {
-          final w = cons.maxWidth / 4;
-          return Wrap(children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
             for (final t in _kTiles)
-              SizedBox(width: w, child: _tile(t, cnt[t.key] ?? 0)),
-          ]);
-        }),
+              SizedBox(width: 84, child: _tile(t, cnt[t.key] ?? 0)),
+          ]),
+        ),
       ]),
     );
   }
