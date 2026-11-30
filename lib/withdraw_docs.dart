@@ -11,6 +11,10 @@ import 'plan_bar.dart';
 import 'product_images.dart' show productImageUrl;
 import 'purchase_orders.dart' show kPoDocExt;
 import 'withdraw_bill.dart' show WithdrawBillPage;
+import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:printing/printing.dart' show Printing;
+import 'price_report_export.dart' show buildWithdrawalSticker;
+import 'withdraw_ship.dart';
 
 /// Documents of an approved withdrawal (upload by the branch, check by Head Office).
 /// Server: POST/GET /withdrawals/:id/docs, POST /withdrawals/:id/check.
@@ -867,6 +871,32 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
     }
   }
 
+  bool get _canShip =>
+      Api.can('WD_S3') &&
+      '${_w['status']}' == 'open' &&
+      (int.tryParse('${_w['stage'] ?? ''}') ?? 0) == 4 &&
+      '${_w['shippedAt'] ?? ''}'.isEmpty;
+
+  Future<void> _goShip() async {
+    await Navigator.push<dynamic>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => WithdrawShipPage(Map<String, dynamic>.from(_w),
+                onPrint: (sp, rp) async {
+              final d = Map<String, dynamic>.from(_w);
+              d['senderPhone'] = sp;
+              d['receiverPhone'] = rp;
+              final bytes = await buildWithdrawalSticker(d, back: false);
+              await Printing.layoutPdf(
+                  onLayout: (_) async => bytes,
+                  name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
+                  format: PdfPageFormat(
+                      100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
+            })));
+    await _reloadW();
+    await _key.currentState?.reload();
+  }
+
   bool get _canUp {
     final sg = int.tryParse('${_w['stage'] ?? ''}') ?? 0;
     return '${_w['status']}' != 'closed' &&
@@ -904,6 +934,8 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
         items: [
           PlanNavItem(Icons.upload_file, 'ເພີ່ມໄຟລ໌',
               _canUp ? () => _key.currentState?.pickFiles() : null),
+          if (_canShip)
+            PlanNavItem(Icons.local_shipping_outlined, 'ສົ່ງອາໄຫຼ່', _goShip),
           PlanNavItem(Icons.refresh, 'ໂຫຼດໃໝ່', () async {
             await _reloadW();
             await _key.currentState?.reload();
