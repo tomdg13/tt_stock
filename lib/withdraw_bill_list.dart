@@ -6,6 +6,7 @@ import 'withdraw_page.dart';
 /// ລາຍການໃບເບີກ of one terminal (GET /withdrawals, filtered by barcode).
 /// The ສ້າງໃບເບີກ button opens a new withdrawal for this terminal;
 /// saving it opens its bill and the list reloads.
+/// Views: list (cards) or table. Search, branch, date range, status tiles, sort.
 class _StepTile {
   final String key, label;
   final IconData icon;
@@ -23,6 +24,27 @@ const _kTiles = <_StepTile>[
   _StepTile('closed', 'ປິດເຄດ', Icons.task_alt),
 ];
 
+const _kSortLabels = <String, String>{
+  'date': 'ວັນທີ',
+  'no': 'ເລກທີ',
+  'stage': 'ຂັ້ນ/ສະຖານະ',
+  'branch': 'ສາຂາ',
+  'barcode': 'Terminal',
+  'atm': 'ATM',
+  'items': 'ຈຳນວນລາຍການ',
+};
+
+const _kGroupOrder = <String, int>{
+  's2': 0,
+  's3': 1,
+  's4s': 2,
+  's4': 3,
+  's5': 4,
+  's6': 5,
+  's7': 6,
+  'closed': 7,
+};
+
 class WithdrawBillListPage extends StatefulWidget {
   final String barcode, atmId;
   const WithdrawBillListPage({super.key, this.barcode = '', this.atmId = ''});
@@ -32,6 +54,21 @@ class WithdrawBillListPage extends StatefulWidget {
 
 class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   late Future<List<Map<String, dynamic>>> _f = _load();
+  final TextEditingController _qc = TextEditingController();
+
+  String _filter = ''; // status tile
+  String _q = ''; // search text
+  String _branch = ''; // branch filter
+  DateTimeRange? _range; // created-date filter
+  bool _table = false; // false = list, true = table
+  String _sortKey = 'date';
+  bool _asc = false;
+
+  @override
+  void dispose() {
+    _qc.dispose();
+    super.dispose();
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final d = await Api.get('/withdrawals');
@@ -43,8 +80,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
             '${w['barcode'] ?? ''}' != widget.barcode) {
           continue;
         }
-        if (widget.atmId.isNotEmpty &&
-            '${w['atmId'] ?? ''}' != widget.atmId) {
+        if (widget.atmId.isNotEmpty && '${w['atmId'] ?? ''}' != widget.atmId) {
           continue;
         }
         out.add(Map<String, dynamic>.from(w));
@@ -53,8 +89,9 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     return out;
   }
 
-  String _filter = '';
-
+  // ---------------------------------------------------------------------
+  // Status helpers
+  // ---------------------------------------------------------------------
   static String _group(Map<String, dynamic> w) {
     final st = '${w['status'] ?? ''}';
     final sg = int.tryParse('${w['stage'] ?? ''}') ?? 0;
@@ -67,9 +104,141 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     return 'other';
   }
 
-  bool _match(Map<String, dynamic> w) =>
-      _filter.isEmpty || _group(w) == _filter;
+  static int _stageOf(Map<String, dynamic> w) =>
+      int.tryParse('${w['stage'] ?? ''}') ?? 0;
 
+  /// Status label + colour (shared by the list chip and the table cell).
+  (String, Color) _stat(Map<String, dynamic> w) {
+    final st = '${w['status'] ?? ''}';
+    final sg = _stageOf(w);
+    final hasReject = '${w['rejectNote'] ?? ''}'.isNotEmpty;
+    if (st == 'closed') return ('ປິດເຄດ', Colors.green);
+    if (st == 'requested' && sg == 3) return ('ລໍຖ້າອະນຸມັດ', Colors.orange);
+    if (st == 'requested') {
+      return hasReject
+          ? ('ບໍ່ອະນຸມັດ', Colors.red)
+          : ('ອັບເອກະສານ', Colors.grey);
+    }
+    if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) {
+      return ('ສົ່ງອາໄຫຼ່', Colors.teal);
+    }
+    if (sg == 4) return ('ຮັບເຄື່ອງ', Colors.blue);
+    if (sg == 5) return ('ຕິດຕັ້ງ', Colors.blue);
+    if (sg == 6) return ('ສົ່ງຄືນ', Colors.blue);
+    if (sg == 7) return ('HQ ຮັບຄືນ', Colors.deepPurple);
+    return ('ເປີດຢູ່', Colors.grey);
+  }
+
+  Widget _docChip(Map<String, dynamic> w) {
+    final s = _stat(w);
+    return Chip(
+      label: Text(s.$1, style: const TextStyle(fontSize: 12)),
+      backgroundColor: s.$2.withValues(alpha: 0.15),
+      side: BorderSide(color: s.$2),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Filtering + sorting
+  // ---------------------------------------------------------------------
+  static DateTime? _created(Map<String, dynamic> w) =>
+      DateTime.tryParse('${w['createdAt'] ?? ''}')?.toLocal();
+
+  bool _match(Map<String, dynamic> w) {
+    if (_filter.isNotEmpty && _group(w) != _filter) return false;
+    if (_branch.isNotEmpty && '${w['branchName'] ?? ''}' != _branch) {
+      return false;
+    }
+    if (_range != null) {
+      final d = _created(w);
+      if (d == null) return false;
+      final from = DateTime(_range!.start.year, _range!.start.month,
+          _range!.start.day);
+      final to = DateTime(_range!.end.year, _range!.end.month, _range!.end.day)
+          .add(const Duration(days: 1));
+      if (d.isBefore(from) || !d.isBefore(to)) return false;
+    }
+    if (_q.isNotEmpty) {
+      final hay = [
+        w['withdrawNo'],
+        w['id'],
+        w['barcode'],
+        w['atmId'],
+        w['branchName'],
+        w['createdBy'],
+      ].map((e) => '${e ?? ''}'.toLowerCase()).join(' ');
+      if (!hay.contains(_q.toLowerCase())) return false;
+    }
+    return true;
+  }
+
+  static int _count(Map<String, dynamic> w) =>
+      w['items'] is List ? (w['items'] as List).length : 0;
+
+  int _cmp(Map<String, dynamic> a, Map<String, dynamic> b) {
+    int r;
+    if (_sortKey == 'no') {
+      r = '${a['withdrawNo'] ?? a['id']}'.compareTo('${b['withdrawNo'] ?? b['id']}');
+    } else if (_sortKey == 'branch') {
+      r = '${a['branchName'] ?? ''}'.compareTo('${b['branchName'] ?? ''}');
+    } else if (_sortKey == 'barcode') {
+      r = '${a['barcode'] ?? ''}'.compareTo('${b['barcode'] ?? ''}');
+    } else if (_sortKey == 'atm') {
+      r = '${a['atmId'] ?? ''}'.compareTo('${b['atmId'] ?? ''}');
+    } else if (_sortKey == 'items') {
+      r = _count(a).compareTo(_count(b));
+    } else if (_sortKey == 'stage') {
+      r = (_kGroupOrder[_group(a)] ?? 8).compareTo(_kGroupOrder[_group(b)] ?? 8);
+    } else {
+      final da = _created(a)?.millisecondsSinceEpoch ?? 0;
+      final db = _created(b)?.millisecondsSinceEpoch ?? 0;
+      r = da.compareTo(db);
+    }
+    if (r == 0) {
+      final ia = int.tryParse('${a['id']}') ?? 0;
+      final ib = int.tryParse('${b['id']}') ?? 0;
+      r = ia.compareTo(ib);
+    }
+    return _asc ? r : -r;
+  }
+
+  bool get _anyFilter =>
+      _filter.isNotEmpty ||
+      _q.isNotEmpty ||
+      _branch.isNotEmpty ||
+      _range != null;
+
+  void _clearFilters() {
+    _qc.clear();
+    setState(() {
+      _filter = '';
+      _q = '';
+      _branch = '';
+      _range = null;
+    });
+  }
+
+  static String _d(DateTime d) {
+    String t(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${t(d.month)}-${t(d.day)}';
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final r = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: _range,
+    );
+    if (r != null && mounted) setState(() => _range = r);
+  }
+
+  // ---------------------------------------------------------------------
+  // Widgets
+  // ---------------------------------------------------------------------
   Widget _tile(_StepTile t, int n) {
     final cs = Theme.of(context).colorScheme;
     final on = _filter == t.key;
@@ -105,7 +274,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
       cnt[g] = (cnt[g] ?? 0) + 1;
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Expanded(
@@ -127,6 +296,108 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     );
   }
 
+  Widget _toolbar(List<Map<String, dynamic>> all, int shown) {
+    final mut = Theme.of(context).hintColor;
+    final branches = <String>{
+      for (final w in all)
+        if ('${w['branchName'] ?? ''}'.isNotEmpty) '${w['branchName']}'
+    }.toList()
+      ..sort();
+    final branchVal = branches.contains(_branch) ? _branch : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: _qc,
+          decoration: InputDecoration(
+            isDense: true,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'ຄົ້ນຫາ: ເລກໃບເບີກ, Terminal, ATM, ສາຂາ',
+            suffixIcon: _q.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _qc.clear();
+                      setState(() => _q = '');
+                    }),
+          ),
+          onChanged: (v) => setState(() => _q = v.trim()),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+            spacing: 8,
+            runSpacing: 0,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('ລຽງ: ', style: TextStyle(color: mut)),
+                DropdownButton<String>(
+                  value: _sortKey,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final e in _kSortLabels.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) => setState(() => _sortKey = v ?? 'date'),
+                ),
+                IconButton(
+                  tooltip: _asc ? 'ນ້ອຍ → ໃຫຍ່ / ເກົ່າ → ໃໝ່' : 'ໃຫຍ່ → ນ້ອຍ / ໃໝ່ → ເກົ່າ',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(_asc ? Icons.arrow_upward : Icons.arrow_downward),
+                  onPressed: () => setState(() => _asc = !_asc),
+                ),
+              ]),
+              if (branches.length > 1)
+                DropdownButton<String>(
+                  value: branchVal,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('ທຸກສາຂາ')),
+                    for (final b in branches)
+                      DropdownMenuItem(value: b, child: Text(b)),
+                  ],
+                  onChanged: (v) => setState(() => _branch = v ?? ''),
+                ),
+              InputChip(
+                avatar: const Icon(Icons.date_range, size: 18),
+                label: Text(_range == null
+                    ? 'ຊ່ວງວັນທີ'
+                    : '${_d(_range!.start)} → ${_d(_range!.end)}'),
+                onPressed: _pickRange,
+                onDeleted:
+                    _range == null ? null : () => setState(() => _range = null),
+              ),
+            ]),
+        Row(children: [
+          Expanded(
+              child: Text('$shown / ${all.length} ລາຍການ',
+                  style: TextStyle(color: mut))),
+          if (_anyFilter)
+            TextButton(
+                onPressed: _clearFilters, child: const Text('ລ້າງຕົວກອງ')),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(
+                  value: false, icon: Icon(Icons.view_list), tooltip: 'ລາຍການ'),
+              ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.table_chart_outlined),
+                  tooltip: 'ຕາຕະລາງ'),
+            ],
+            selected: {_table},
+            onSelectionChanged: (s) => setState(() => _table = s.first),
+          ),
+        ]),
+      ]),
+    );
+  }
+
   void _reload() => setState(() {
         _f = _load();
       });
@@ -138,6 +409,12 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
             builder: (_) =>
                 WithdrawPage(barcode: widget.barcode, atmId: widget.atmId)));
     if (r == true && mounted) _reload();
+  }
+
+  Future<void> _open(Map<String, dynamic> w) async {
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => WithdrawBillPage(w)));
+    if (mounted) _reload();
   }
 
   /// Second line (terminal / ATM) only in the all-bills list.
@@ -157,9 +434,6 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     return '${l.year}-${t(l.month)}-${t(l.day)} ${t(l.hour)}:${t(l.minute)}';
   }
 
-  static int _stageOf(Map<String, dynamic> w) =>
-      int.tryParse('${w['stage'] ?? ''}') ?? 0;
-
   /// Short step text for the list subtitle.
   String _stageText(Map<String, dynamic> w) {
     final st = '${w['status'] ?? ''}';
@@ -168,47 +442,71 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     return sg >= 2 ? 'ຂັ້ນ $sg' : st;
   }
 
-  /// Current step of the withdrawal (stage 2..7) or closed.
-  Widget _docChip(Map<String, dynamic> w) {
-    final st = '${w['status'] ?? ''}';
-    final sg = _stageOf(w);
-    final hasReject = '${w['rejectNote'] ?? ''}'.isNotEmpty;
-    final String label;
-    final Color color;
-    if (st == 'closed') {
-      label = 'ປິດເຄດ';
-      color = Colors.green;
-    } else if (st == 'requested' && sg == 3) {
-      label = 'ລໍຖ້າອະນຸມັດ';
-      color = Colors.orange;
-    } else if (st == 'requested') {
-      label = hasReject ? 'ບໍ່ອະນຸມັດ' : 'ອັບເອກະສານ';
-      color = hasReject ? Colors.red : Colors.grey;
-    } else if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) {
-      label = 'ສົ່ງອາໄຫຼ່';
-      color = Colors.teal;
-    } else if (sg == 4) {
-      label = 'ຮັບເຄື່ອງ';
-      color = Colors.blue;
-    } else if (sg == 5) {
-      label = 'ຕິດຕັ້ງ';
-      color = Colors.blue;
-    } else if (sg == 6) {
-      label = 'ສົ່ງຄືນ';
-      color = Colors.blue;
-    } else if (sg == 7) {
-      label = 'HQ ຮັບຄືນ';
-      color = Colors.deepPurple;
-    } else {
-      label = 'ເປີດຢູ່';
-      color = Colors.grey;
-    }
-    return Chip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      backgroundColor: color.withValues(alpha: 0.15),
-      side: BorderSide(color: color),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
+  Widget _listRow(Map<String, dynamic> w) {
+    final n = _count(w);
+    return ListTile(
+      leading: const Icon(Icons.receipt_long_outlined),
+      title: Text('${w['withdrawNo'] ?? w['id']} · ${w['branchName'] ?? ''}'),
+      isThreeLine: widget.barcode.isEmpty,
+      subtitle: Text(_sub(w, n)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        _docChip(w),
+        const Icon(Icons.chevron_right),
+      ]),
+      onTap: () => _open(w),
+    );
+  }
+
+  Widget _tableView(List<Map<String, dynamic>> rows) {
+    const cols = ['no', 'date', 'branch', 'barcode', 'atm', 'stage', 'items'];
+    const labels = [
+      'ເລກທີ',
+      'ວັນທີ',
+      'ສາຂາ',
+      'Terminal',
+      'ATM',
+      'ສະຖານະ',
+      'ລາຍການ'
+    ];
+    final idx = cols.indexOf(_sortKey);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        sortColumnIndex: idx < 0 ? null : idx,
+        sortAscending: _asc,
+        showCheckboxColumn: false,
+        columnSpacing: 20,
+        headingRowHeight: 42,
+        dataRowMinHeight: 44,
+        dataRowMaxHeight: 52,
+        columns: [
+          for (var i = 0; i < cols.length; i++)
+            DataColumn(
+              label: Text(labels[i],
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              numeric: cols[i] == 'items',
+              onSort: (c, asc) => setState(() {
+                _sortKey = cols[c];
+                _asc = asc;
+              }),
+            ),
+        ],
+        rows: [
+          for (final w in rows)
+            DataRow(
+              onSelectChanged: (_) => _open(w),
+              cells: [
+                DataCell(Text('${w['withdrawNo'] ?? w['id']}')),
+                DataCell(Text(_when(w['createdAt']))),
+                DataCell(Text('${w['branchName'] ?? ''}')),
+                DataCell(Text('${w['barcode'] ?? ''}')),
+                DataCell(Text('${w['atmId'] ?? ''}')),
+                DataCell(_docChip(w)),
+                DataCell(Text('${_count(w)}')),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -223,10 +521,10 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
       floatingActionButton: widget.barcode.isEmpty
           ? null
           : FloatingActionButton.extended(
-        onPressed: _create,
-        icon: const Icon(Icons.add),
-        label: const Text('ສ້າງໃບເບີກ'),
-      ),
+              onPressed: _create,
+              icon: const Icon(Icons.add),
+              label: const Text('ສ້າງໃບເບີກ'),
+            ),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),
         child: FutureBuilder<List<Map<String, dynamic>>>(
@@ -246,7 +544,6 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                   ]);
             }
             final all = snap.data ?? [];
-              final rows = all.where(_match).toList();
             if (all.isEmpty) {
               return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -257,40 +554,28 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                             style: TextStyle(color: mut))),
                   ]);
             }
-            return ListView.separated(
+            final rows = all.where(_match).toList()..sort(_cmp);
+            // 0 = tiles, 1 = toolbar, then rows (list) or one table / empty text
+            final body = rows.isEmpty ? 1 : (_table ? 1 : rows.length);
+            return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 90),
-              itemCount: rows.isEmpty ? 2 : rows.length + 1,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemCount: 2 + body,
               itemBuilder: (_, i) {
                 if (i == 0) return _tiles(all);
-                  if (rows.isEmpty) {
-                    return Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Center(
-                            child: Text('ບໍ່ມີລາຍການໃນຂັ້ນນີ້',
-                                style: TextStyle(color: mut))));
-                  }
-                  final w = rows[i - 1];
-                final n = w['items'] is List ? (w['items'] as List).length : 0;
-                return ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text(
-                      '${w['withdrawNo'] ?? w['id']} · ${w['branchName'] ?? ''}'),
-                  isThreeLine: widget.barcode.isEmpty,
-                  subtitle: Text(_sub(w, n)),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    _docChip(w),
-                    const Icon(Icons.chevron_right),
-                  ]),
-                  onTap: () async {
-                    await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => WithdrawBillPage(w)));
-                    if (mounted) _reload();
-                  },
-                );
+                if (i == 1) return _toolbar(all, rows.length);
+                if (rows.isEmpty) {
+                  return Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(
+                          child: Text('ບໍ່ມີລາຍການທີ່ກົງກັບເງື່ອນໄຂ',
+                              style: TextStyle(color: mut))));
+                }
+                if (_table) return _tableView(rows);
+                return Column(children: [
+                  const Divider(height: 1),
+                  _listRow(rows[i - 2]),
+                ]);
               },
             );
           },
