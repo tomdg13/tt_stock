@@ -672,7 +672,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
           final showStk = (st == 'open' || st == 'closed') && sg >= 4;
           final List<PlanNavItem> out;
           if (needShip) {
-            out = Api.can('WD_S3') ? [folder, shipBtn, prn, shr] : [folder, prn, shr];
+            out = Api.can('WD_S3') ? [folder, stk, shipBtn, prn, shr] : [folder, prn, shr];
           } else {
             out = showStk ? [...items, stk] : items;
           }
