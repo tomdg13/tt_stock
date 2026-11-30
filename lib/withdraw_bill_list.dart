@@ -60,7 +60,9 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   String _q = ''; // search text
   String _branch = ''; // branch filter
   DateTimeRange? _range; // created-date filter
-  bool _table = false; // false = list, true = table
+  int _view = 0; // 0 = list, 1 = table, 2 = group
+  String _groupBy = 'status';
+  bool get _table => _view == 1;
   String _sortKey = 'date';
   bool _asc = false;
 
@@ -350,6 +352,22 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                   onPressed: () => setState(() => _asc = !_asc),
                 ),
               ]),
+              if (_view == 2)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('ຈັດກຸ່ມ: ', style: TextStyle(color: mut)),
+                  DropdownButton<String>(
+                    value: _groupBy,
+                    isDense: true,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 'status', child: Text('ສະຖານະ')),
+                      DropdownMenuItem(value: 'branch', child: Text('ສາຂາ')),
+                      DropdownMenuItem(value: 'barcode', child: Text('Terminal')),
+                      DropdownMenuItem(value: 'month', child: Text('ເດືອນ')),
+                    ],
+                    onChanged: (v) => setState(() => _groupBy = v ?? 'status'),
+                  ),
+                ]),
               if (branches.length > 1)
                 DropdownButton<String>(
                   value: branchVal,
@@ -379,19 +397,23 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
           if (_anyFilter)
             TextButton(
                 onPressed: _clearFilters, child: const Text('ລ້າງຕົວກອງ')),
-          SegmentedButton<bool>(
+          SegmentedButton<int>(
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             segments: const [
               ButtonSegment(
-                  value: false, icon: Icon(Icons.view_list), tooltip: 'ລາຍການ'),
+                  value: 0, icon: Icon(Icons.view_list), tooltip: 'ລາຍການ'),
               ButtonSegment(
-                  value: true,
+                  value: 1,
                   icon: Icon(Icons.table_chart_outlined),
                   tooltip: 'ຕາຕະລາງ'),
+              ButtonSegment(
+                  value: 2,
+                  icon: Icon(Icons.folder_copy_outlined),
+                  tooltip: 'ຈັດກຸ່ມ'),
             ],
-            selected: {_table},
-            onSelectionChanged: (s) => setState(() => _table = s.first),
+            selected: {_view},
+            onSelectionChanged: (s) => setState(() => _view = s.first),
           ),
         ]),
       ]),
@@ -455,6 +477,67 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
       ]),
       onTap: () => _open(w),
     );
+  }
+
+  String _gKey(Map<String, dynamic> w) {
+    if (_groupBy == 'branch') {
+      final b = '${w['branchName'] ?? ''}';
+      return b.isEmpty ? '-' : b;
+    }
+    if (_groupBy == 'barcode') {
+      final b = '${w['barcode'] ?? ''}';
+      return b.isEmpty ? '-' : b;
+    }
+    if (_groupBy == 'month') {
+      final d = _created(w);
+      return d == null ? '-' : _d(d).substring(0, 7);
+    }
+    return _group(w);
+  }
+
+  String _gLabel(String k) {
+    if (_groupBy != 'status') return k;
+    for (final t in _kTiles) {
+      if (t.key == k) return t.label;
+    }
+    return 'ອື່ນໆ';
+  }
+
+  IconData _gIcon(String k) {
+    if (_groupBy == 'status') {
+      for (final t in _kTiles) {
+        if (t.key == k) return t.icon;
+      }
+    }
+    return Icons.folder_outlined;
+  }
+
+  Widget _groupView(List<Map<String, dynamic>> rows) {
+    final m = <String, List<Map<String, dynamic>>>{};
+    for (final w in rows) {
+      m.putIfAbsent(_gKey(w), () => <Map<String, dynamic>>[]).add(w);
+    }
+    final keys = m.keys.toList();
+    if (_groupBy == 'status') {
+      keys.sort((a, b) =>
+          (_kGroupOrder[a] ?? 8).compareTo(_kGroupOrder[b] ?? 8));
+    } else if (_groupBy == 'month') {
+      keys.sort((a, b) => b.compareTo(a));
+    } else {
+      keys.sort();
+    }
+    return Column(children: [
+      const Divider(height: 1),
+      for (final k in keys)
+        ExpansionTile(
+          key: PageStorageKey('g_${_groupBy}_$k'),
+          initiallyExpanded: true,
+          leading: Icon(_gIcon(k)),
+          title: Text('${_gLabel(k)} (${m[k]!.length})',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          children: [for (final w in m[k]!) _listRow(w)],
+        ),
+    ]);
   }
 
   Widget _tableView(List<Map<String, dynamic>> rows) {
@@ -556,7 +639,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
             }
             final rows = all.where(_match).toList()..sort(_cmp);
             // 0 = tiles, 1 = toolbar, then rows (list) or one table / empty text
-            final body = rows.isEmpty ? 1 : (_table ? 1 : rows.length);
+            final body = rows.isEmpty ? 1 : (_view == 0 ? rows.length : 1);
             return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 90),
@@ -571,7 +654,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                           child: Text('ບໍ່ມີລາຍການທີ່ກົງກັບເງື່ອນໄຂ',
                               style: TextStyle(color: mut))));
                 }
-                if (_table) return _tableView(rows);
+                if (_view == 1) return _tableView(rows);
+                if (_view == 2) return _groupView(rows);
                 return Column(children: [
                   const Divider(height: 1),
                   _listRow(rows[i - 2]),
