@@ -295,24 +295,23 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     }
   }
 
-  Future<void> _open(Map<String, dynamic> d,
-      [List<Map<String, dynamic>>? group]) async {
+  Future<void> _open(Map<String, dynamic> d) async {
+    final url = productImageUrl('${d['url'] ?? ''}');
     final mime = '${d['mime'] ?? ''}';
     if (mime.startsWith('image/')) {
-      final imgs = [
-        for (final x in (group ?? [d]))
-          if ('${x['mime'] ?? ''}'.startsWith('image/')) x
-      ];
-      var idx = imgs.indexWhere((x) => '${x['id']}' == '${d['id']}');
-      if (idx < 0) idx = 0;
-      await Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-              fullscreenDialog: true, builder: (_) => _PhotoViewer(imgs, idx)));
+      await showDialog<void>(
+        context: context,
+        builder: (c) => Dialog(
+          child: InteractiveViewer(
+            child: Image.network(url,
+                errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24), child: Text('ເປີດຮູບບໍ່ໄດ້'))),
+          ),
+        ),
+      );
     } else {
-      final url = productImageUrl('${d['url'] ?? ''}');
-      final ok =
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      final ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
       if (!ok) _msg('ເປີດໄຟລ໌ບໍ່ໄດ້');
     }
   }
@@ -383,8 +382,7 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [for (var s = 2; s <= 7; s++) Expanded(child: _dot(s))]);
 
-  Widget _thumb(
-      Map<String, dynamic> d, int n, List<Map<String, dynamic>> group) {
+  Widget _thumb(Map<String, dynamic> d) {
     final mut = Theme.of(context).hintColor;
     final name = '${d['name'] ?? ''}';
     final isNote = name.startsWith('SHIP-NOTE_');
@@ -395,49 +393,35 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     final ext =
         shown.contains('.') ? shown.split('.').last.toUpperCase() : 'FILE';
     final isImg = '${d['mime'] ?? ''}'.startsWith('image/');
-    const sz = 56.0;
     return SizedBox(
-      width: sz,
+      width: 76,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => _open(d, group),
+        onTap: () => _open(d),
         child: Column(children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Stack(children: [
               isImg
                   ? Image.network(productImageUrl('${d['url'] ?? ''}'),
-                      width: sz,
-                      height: sz,
+                      width: 76,
+                      height: 76,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
-                          width: sz,
-                          height: sz,
+                          width: 76,
+                          height: 76,
                           color: mut.withValues(alpha: 0.12),
                           child: const Icon(Icons.broken_image_outlined)))
                   : Container(
-                      width: sz,
-                      height: sz,
+                      width: 76,
+                      height: 76,
                       color: mut.withValues(alpha: 0.12),
                       child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.description_outlined, size: 22),
-                            Text(ext, style: const TextStyle(fontSize: 9)),
+                            const Icon(Icons.description_outlined, size: 28),
+                            Text(ext, style: const TextStyle(fontSize: 11)),
                           ])),
-              Positioned(
-                left: 0,
-                top: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  decoration: const BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius:
-                          BorderRadius.only(bottomRight: Radius.circular(6))),
-                  child: Text('$n',
-                      style: const TextStyle(fontSize: 10, color: Colors.white)),
-                ),
-              ),
               if (isNote || isPhoto)
                 Positioned(
                   left: 0,
@@ -445,10 +429,11 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
                   bottom: 0,
                   child: Container(
                     color: Colors.black54,
+                    padding: const EdgeInsets.symmetric(vertical: 1),
                     child: Text(isNote ? 'ໃບນຳສົ່ງ' : 'ເຄື່ອງສົ່ງ',
                         textAlign: TextAlign.center,
                         style:
-                            const TextStyle(fontSize: 8, color: Colors.white)),
+                            const TextStyle(fontSize: 9, color: Colors.white)),
                   ),
                 ),
             ]),
@@ -457,7 +442,7 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
           Text(shown,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 9)),
+              style: const TextStyle(fontSize: 10)),
         ]),
       ),
     );
@@ -474,15 +459,15 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     for (var s = 7; s >= 2; s--) {
       final list = by[s];
       if (list == null || list.isEmpty) continue;
-      list.sort((x, y) => '${x['at']}'.compareTo('${y['at']}'));
-      final last = list.last;
+      list.sort((x, y) => '${y['at']}'.compareTo('${x['at']}'));
+      final last = list.first;
       out.add(Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Row(children: [
           const Icon(Icons.folder_outlined, size: 18),
           const SizedBox(width: 6),
           Expanded(
-              child: Text('ຂັ້ນ $s · ${_grpName[s]} (${list.length})',
+              child: Text('${_grpName[s]} (${list.length})',
                   style: const TextStyle(fontWeight: FontWeight.w700))),
         ]),
       ));
@@ -493,8 +478,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
       ));
       out.add(Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Wrap(spacing: 6, runSpacing: 8, children: [
-          for (var k = 0; k < list.length; k++) _thumb(list[k], k + 1, list),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final d in list) _thumb(d),
         ]),
       ));
     }
@@ -663,128 +648,6 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
             ..._files(),
         ]),
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Full-screen photo viewer (pinch to zoom, arrows to move between photos)
-// ---------------------------------------------------------------------------
-class _PhotoViewer extends StatefulWidget {
-  final List<Map<String, dynamic>> imgs;
-  final int start;
-  const _PhotoViewer(this.imgs, this.start);
-  @override
-  State<_PhotoViewer> createState() => _PhotoViewerState();
-}
-
-class _PhotoViewerState extends State<_PhotoViewer> {
-  late final PageController _pc = PageController(initialPage: widget.start);
-  final TransformationController _tc = TransformationController();
-  late int _i = widget.start;
-  bool _zoomed = false;
-
-  @override
-  void dispose() {
-    _pc.dispose();
-    _tc.dispose();
-    super.dispose();
-  }
-
-  void _go(int to) {
-    if (to < 0 || to >= widget.imgs.length) return;
-    _pc.animateToPage(to,
-        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.imgs[_i];
-    var name = '${d['name'] ?? ''}';
-    if (name.startsWith('SHIP-NOTE_')) name = 'ໃບນຳສົ່ງ · ${name.substring(10)}';
-    if (name.startsWith('SHIP-PHOTO_')) {
-      name = 'ຮູບເຄື່ອງສົ່ງ · ${name.substring(11)}';
-    }
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text('${_i + 1} / ${widget.imgs.length}'),
-      ),
-      body: Column(children: [
-        Expanded(
-          child: PageView.builder(
-            controller: _pc,
-            itemCount: widget.imgs.length,
-            physics: _zoomed
-                ? const NeverScrollableScrollPhysics()
-                : const PageScrollPhysics(),
-            onPageChanged: (i) {
-              _tc.value = Matrix4.identity();
-              setState(() {
-                _i = i;
-                _zoomed = false;
-              });
-            },
-            itemBuilder: (_, i) => InteractiveViewer(
-              key: ValueKey(i),
-              transformationController: i == _i ? _tc : null,
-              minScale: 1,
-              maxScale: 5,
-              onInteractionUpdate: (_) {
-                final z = _tc.value.getMaxScaleOnAxis() > 1.02;
-                if (z != _zoomed) setState(() => _zoomed = z);
-              },
-              child: Center(
-                child: Image.network(
-                  productImageUrl('${widget.imgs[i]['url'] ?? ''}'),
-                  fit: BoxFit.contain,
-                  loadingBuilder: (c, w, p) => p == null
-                      ? w
-                      : const Center(child: CircularProgressIndicator()),
-                  errorBuilder: (_, __, ___) => const Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white54,
-                      size: 48),
-                ),
-              ),
-            ),
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: Row(children: [
-              IconButton(
-                color: Colors.white,
-                icon: const Icon(Icons.chevron_left, size: 32),
-                onPressed: _i > 0 ? () => _go(_i - 1) : null,
-              ),
-              Expanded(
-                child: Column(children: [
-                  Text(name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 13)),
-                  Text('${d['by'] ?? ''} · ${_wdWhen(d['at'])}',
-                      style: const TextStyle(
-                          color: Colors.white60, fontSize: 11)),
-                ]),
-              ),
-              IconButton(
-                color: Colors.white,
-                icon: const Icon(Icons.chevron_right, size: 32),
-                onPressed: _i < widget.imgs.length - 1
-                    ? () => _go(_i + 1)
-                    : null,
-              ),
-            ]),
-          ),
-        ),
-      ]),
     );
   }
 }
