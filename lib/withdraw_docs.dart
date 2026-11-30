@@ -316,59 +316,142 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     }
   }
 
+  String _evName(String n) {
+    if (n.startsWith('SHIP-NOTE_')) return 'ໃບນຳສົ່ງ · ${n.substring(10)}';
+    if (n.startsWith('SHIP-PHOTO_')) return 'ຮູບເຄື່ອງສົ່ງ · ${n.substring(11)}';
+    return n;
+  }
+
+  Widget _tl(Widget marker, Widget content, double top, bool line) {
+    final lineC = Theme.of(context).hintColor.withValues(alpha: 0.35);
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 36,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            if (line)
+              Positioned.fill(
+                  child: Align(
+                      alignment: Alignment.center,
+                      child: Container(width: 2, color: lineC))),
+            Padding(padding: EdgeInsets.only(top: top), child: marker),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: content),
+      ]),
+    );
+  }
+
   List<Widget> _groups() {
     final mut = Theme.of(context).hintColor;
     final primary = Theme.of(context).colorScheme.primary;
+    const ok = Colors.green;
+    const icons = <int, IconData>{
+      2: Icons.upload_file,
+      3: Icons.hourglass_top_outlined,
+      4: Icons.local_shipping_outlined,
+      5: Icons.build_outlined,
+      6: Icons.undo,
+      7: Icons.task_alt,
+    };
     final by = <int, List<Map<String, dynamic>>>{};
     for (final d in _docs) {
       final s = int.tryParse('${d['stage'] ?? ''}') ?? 2;
       by.putIfAbsent(s, () => <Map<String, dynamic>>[]).add(d);
     }
-    final out = <Widget>[];
-    for (var s = 2; s <= 7; s++) {
-      final list = by[s] ?? const <Map<String, dynamic>>[];
-      final cur = s == _stage;
-      final color = cur ? primary : mut;
-      out.add(Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 2),
-        child: Row(children: [
-          Icon(
-              list.isNotEmpty
-                  ? Icons.check_circle
-                  : (cur
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked),
-              size: 18,
-              color: color),
-          const SizedBox(width: 6),
-          Expanded(
-              child: Text(wdStageLabel(s),
-                  style: TextStyle(
-                      fontWeight: cur ? FontWeight.w700 : FontWeight.w500,
-                      color: color))),
-          Text('${list.length}', style: TextStyle(color: mut)),
-        ]),
+    final items = <(Widget, Widget, double)>[];
+    for (var s = 7; s >= 2; s--) {
+      final list = List<Map<String, dynamic>>.from(by[s] ?? const []);
+      if (s > _stage && list.isEmpty) continue;
+      list.sort((x, y) => '${y['at']}'.compareTo('${x['at']}'));
+      final done = list.isNotEmpty;
+      final isCur = s == _stage;
+      final c = done ? ok : (isCur ? primary : mut);
+      items.add((
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? ok : c.withValues(alpha: 0.15)),
+          child: Icon(done ? Icons.check : icons[s],
+              size: 17, color: done ? Colors.white : c),
+        ),
+        SizedBox(
+          height: 28,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(wdStageLabel(s),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: isCur ? FontWeight.w700 : FontWeight.w600,
+                    color: isCur ? c : (done ? null : mut))),
+          ),
+        ),
+        0,
       ));
       if (list.isEmpty) {
-        out.add(Padding(
-            padding: const EdgeInsets.only(left: 24, bottom: 2),
-            child: Text(s > _stage ? 'ຍັງບໍ່ເຖິງຂັ້ນນີ້' : 'ບໍ່ມີເອກະສານ',
-                style: TextStyle(color: mut, fontSize: 12))));
+        items.add((
+          Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: mut.withValues(alpha: 0.5))),
+          Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(s > _stage ? 'ຍັງບໍ່ເຖິງຂັ້ນນີ້' : 'ບໍ່ມີເອກະສານ',
+                  style: TextStyle(color: mut, fontSize: 13))),
+          14,
+        ));
       }
       for (final d in list) {
-        out.add(ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.only(left: 24),
-          leading: _leading(d),
-          title: Text('${d['name'] ?? ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${d['by'] ?? ''} · ${_wdWhen(d['at'])}'),
-          trailing: const Icon(Icons.open_in_new, size: 18),
-          onTap: () => _open(d),
+        final w = _wdWhen(d['at']);
+        final date = w.length >= 10 ? w.substring(0, 10) : w;
+        final time = w.length >= 16 ? w.substring(11, 16) : '';
+        items.add((
+          Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: mut.withValues(alpha: 0.6))),
+          InkWell(
+            onTap: () => _open(d),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                _leading(d),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(_evName('${d['name'] ?? ''}'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13)),
+                      Text('${d['by'] ?? ''}',
+                          style: TextStyle(color: mut, fontSize: 11)),
+                    ])),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(date, style: TextStyle(color: mut, fontSize: 12)),
+                  Text(time, style: TextStyle(color: mut, fontSize: 12)),
+                ]),
+              ]),
+            ),
+          ),
+          20,
         ));
       }
     }
-    return out;
+    return [
+      const SizedBox(height: 4),
+      for (var k = 0; k < items.length; k++)
+        _tl(items[k].$1, items[k].$2, items[k].$3, k < items.length - 1),
+    ];
   }
 
   Widget _leading(Map<String, dynamic> d) {
