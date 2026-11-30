@@ -8,6 +8,7 @@ import 'plan_bar.dart';
 import 'withdraw_docs.dart';
 import 'ldb_letterhead.dart' show LdbLetterhead, loadLetterhead;
 import 'price_report_export.dart' show buildWithdrawalPdf, buildWithdrawalSticker;
+import 'withdraw_ship.dart';
 import 'product_images.dart' show productImageUrl;
 
 /// ໃບເບີກອາໄຫຼ່: one withdrawal as a bill. The preview shows the LDB letterhead;
@@ -572,6 +573,25 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
     }
   }
 
+  Future<void> _goShip() async {
+    await Navigator.push<dynamic>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => WithdrawShipPage(Map<String, dynamic>.from(_d),
+                onPrint: (sp, rp) async {
+              final d = Map<String, dynamic>.from(_d);
+              d['senderPhone'] = sp;
+              d['receiverPhone'] = rp;
+              final bytes = await buildWithdrawalSticker(d, back: false);
+              await Printing.layoutPdf(
+                  onLayout: (_) async => bytes,
+                  name: '$_name-sticker',
+                  format: PdfPageFormat(
+                      100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
+            })));
+    if (mounted) _reloadD();
+  }
+
   Future<void> _goDocs() async {
     await Navigator.push<dynamic>(
         context,
@@ -668,7 +688,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
           final stk = PlanNavItem(Icons.local_shipping_outlined, 'ສະຕິກເກີ',
               _busy ? null : _sticker);
           final shipBtn = PlanNavItem(Icons.local_shipping_outlined, 'ສົ່ງອາໄຫຼ່',
-              _busy ? null : () => _sticker(ship: true));
+              _busy ? null : _goShip);
           final showStk = (st == 'open' || st == 'closed') && sg >= 4;
           final List<PlanNavItem> out;
           if (needShip) {
