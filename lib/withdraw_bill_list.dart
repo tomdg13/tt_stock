@@ -363,6 +363,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                       DropdownMenuItem(value: 'status', child: Text('ສະຖານະ')),
                       DropdownMenuItem(value: 'branch', child: Text('ສາຂາ')),
                       DropdownMenuItem(value: 'barcode', child: Text('Terminal')),
+                      DropdownMenuItem(value: 'atm', child: Text('ATM')),
                       DropdownMenuItem(value: 'month', child: Text('ເດືອນ')),
                     ],
                     onChanged: (v) => setState(() => _groupBy = v ?? 'status'),
@@ -488,6 +489,10 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
       final b = '${w['barcode'] ?? ''}';
       return b.isEmpty ? '-' : b;
     }
+    if (_groupBy == 'atm') {
+      final b = '${w['atmId'] ?? ''}';
+      return b.isEmpty ? '-' : b;
+    }
     if (_groupBy == 'month') {
       final d = _created(w);
       return d == null ? '-' : _d(d).substring(0, 7);
@@ -496,6 +501,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   }
 
   String _gLabel(String k) {
+    if (_groupBy == 'atm') return k == '-' ? '-' : 'ATM $k';
     if (_groupBy != 'status') return k;
     for (final t in _kTiles) {
       if (t.key == k) return t.label;
@@ -533,8 +539,9 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
           key: PageStorageKey('g_${_groupBy}_$k'),
           initiallyExpanded: true,
           leading: Icon(_gIcon(k)),
-          title: Text('${_gLabel(k)} (${m[k]!.length})',
+          title: Text(_gLabel(k),
               style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${m[k]!.length} ໃບເບີກ'),
           children: [for (final w in m[k]!) _listRow(w)],
         ),
     ]);
