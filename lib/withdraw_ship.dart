@@ -201,10 +201,8 @@ class _WithdrawShipPageState extends State<WithdrawShipPage> {
   Future<void> _uploadDocs() async {
     final base = Api.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final req =
-        http.MultipartRequest('POST', Uri.parse('$base/withdrawals/$_id/docs'));
+        http.MultipartRequest('POST', Uri.parse('$base/withdrawals/$_id/ship-docs'));
     if (Api.token != null) req.headers['Authorization'] = 'Bearer ${Api.token}';
-    req.fields['stage'] = '4';
-    req.fields['hasProblem'] = '0';
     for (final f in _notes) {
       req.files.add(http.MultipartFile.fromBytes('files', f.bytes,
           filename: 'SHIP-NOTE_${f.name}',
