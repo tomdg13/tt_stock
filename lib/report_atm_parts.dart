@@ -29,6 +29,8 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
   List<dynamic> _items = [];
   List<dynamic> _used = [];
   List<dynamic> _terms = [];
+  List<dynamic> _posAll = [];
+  List<dynamic> _itemsAll = [];
   Map<String, String> _imgById = {};
   Map<String, String> _imgByName = {};
   String _mode = 'month';
@@ -191,6 +193,8 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
           'poNo': _normPo(pick(x, ['poNo']))
         }
     ];
+    _posAll = _pos;
+    _itemsAll = _items;
     _terms = asList(m['terms']);
     final poSet = <String>{};
     for (final x in _pos) {
@@ -863,25 +867,107 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
 
     final ents = <List<String>>[];
     final termsOn = _ptype == 'PARTIAL' ? <dynamic>[] : _terms;
-    for (final t in termsOn) {
-      final tp = pick(t, ['poNo']);
-      if (_selPos.isNotEmpty && _selPos.contains(tp) == false) continue;
-      final ta = pick(t, ['atmId']);
-      ents.add(<String>[
-        f(pick(t, ['brandName'])),
-        f(pick(t, ['model'])),
-        f(pick(t, ['fullPart'])),
-        '-',
-        '1',
-        ta.isEmpty ? 'Stock' : ta,
-        f(pick(t, ['serial'])),
-        f(tp),
-        '0',
-        '0',
-        '',
-        f(pick(t, ['barcode'])),
-      ]);
+    final grnPoAll = <String, String>{};
+    for (final x in _posAll) {
+      grnPoAll['${x['id']}'] = pick(x, ['poNo']);
     }
+    final recvQ = <String, int>{};
+    final recvBM = <String, List<String>>{};
+    for (final e in _itemsAll) {
+      final pid = pick(e, ['productId']);
+      if ((_ptById[pid] ?? 'FULL') == 'PARTIAL') continue;
+      final inf = _pinfo[pid] ?? <String>['', '', '', ''];
+      final rk = '${grnPoAll['${e['grnId']}'] ?? ''}|${inf[2]}';
+      recvQ[rk] = (recvQ[rk] ?? 0) + _v(e['qty']).round();
+      recvBM.putIfAbsent(rk, () => <String>[inf[0], inf[1]]);
+    }
+    final capOn = _pinfo.isNotEmpty && _ptById.isNotEmpty;
+    bool poOk(String po) => _selPos.isEmpty || _selPos.contains(po);
+    final grp = <String, List<dynamic>>{};
+    for (final t in termsOn) {
+      final tp = _normPo(pick(t, ['poNo']));
+      if (poOk(tp) == false) continue;
+      grp
+          .putIfAbsent('$tp|${pick(t, ['fullPart'])}', () => <dynamic>[])
+          .add(t);
+    }
+    final shownByKey = <String, int>{};
+    var hidden = 0;
+    for (final gk in grp.keys) {
+      final list = grp[gk] ?? <dynamic>[];
+      list.sort((a, b) {
+        final ai = pick(a, ['atmId']).isEmpty ? 1 : 0;
+        final bi = pick(b, ['atmId']).isEmpty ? 1 : 0;
+        final c = ai.compareTo(bi);
+        if (c == 0) {
+          return pick(a, ['barcode']).compareTo(pick(b, ['barcode']));
+        }
+        return c;
+      });
+      final cap = capOn ? (recvQ[gk] ?? 0) : list.length;
+      var shown = 0;
+      for (final t in list) {
+        if (shown >= cap) {
+          hidden++;
+          continue;
+        }
+        shown++;
+        final tp = _normPo(pick(t, ['poNo']));
+        final ta = pick(t, ['atmId']);
+        ents.add(<String>[
+          f(pick(t, ['brandName'])),
+          f(pick(t, ['model'])),
+          f(pick(t, ['fullPart'])),
+          '-',
+          '1',
+          ta.isEmpty ? 'Stock' : ta,
+          f(pick(t, ['serial'])),
+          f(tp),
+          '0',
+          '0',
+          '',
+          f(pick(t, ['barcode'])),
+        ]);
+      }
+      shownByKey[gk] = shown;
+    }
+    if (capOn && (_ptype == 'PARTIAL') == false) {
+      recvQ.forEach((rk, q) {
+        final cut = rk.indexOf('|');
+        final po = rk.substring(0, cut);
+        if (poOk(po) == false) return;
+        final miss = q - (shownByKey[rk] ?? 0);
+        if (miss <= 0) return;
+        final bm = recvBM[rk] ?? <String>['', ''];
+        ents.add(<String>[
+          f(bm[0]),
+          f(bm[1]),
+          f(rk.substring(cut + 1)),
+          '-',
+          '$miss',
+          'Stock',
+          '-',
+          f(po),
+          '0',
+          '0',
+          '',
+          '-',
+        ]);
+      });
+    }
+    if (capOn && (_ptype == 'FULL') == false) {
+      for (final e in _itemsAll) {
+        final pid = pick(e, ['productId']);
+        if ((_ptById[pid] ?? 'FULL') == 'PARTIAL') {
+          final po = grnPoAll['${e['grnId']}'] ?? '';
+          if (poOk(po) == false) continue;
+          ents.add(make(e, 'Stock', po, _v(e['amount']), 0, ''));
+        }
+      }
+    }
+    debugPrint('[ATMPARTS] hidden extra terminals=$hidden');
+    debugPrint(
+        '[ATMPARTS] table items=${_items.length} used=${_used.length} pos=${_pos.length} ents=${ents.length}');
     for (final u in _used) {
       ents.add(make(u, pick(u, ['atmId']), pick(u, ['poNo']), 0,
           _v(u['amount']), pick(u, ['terminalBarcode'])));
@@ -1073,7 +1159,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             cs.onSecondaryContainer),
       ]),
       const SizedBox(height: 12),
-      Text('ລາຍລະອຽດອາໄຫຼ່ · ${ents.length} ແຖວ', style: bold),
+      Text('ລາຍລະອຽດອາໄຫຼ່ · ${ents.length} ແຖວ · ລວມ $allQty ໜ່ວຍ', style: bold),
       const SizedBox(height: 8),
       table,
     ]);
@@ -1272,6 +1358,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             }
             if (s.hasError) return ErrorView(s.error as Object, _load);
             final rows = s.data ?? <BranchPriceRow>[];
+            debugPrint('[ATMPARTS] builder rows=${rows.length}');
             if (rows.isEmpty) {
               return Padding(
                   padding: const EdgeInsets.all(32),

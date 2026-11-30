@@ -42,6 +42,10 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
             '${w['barcode'] ?? ''}' != widget.barcode) {
           continue;
         }
+        if (widget.atmId.isNotEmpty &&
+            '${w['atmId'] ?? ''}' != widget.atmId) {
+          continue;
+        }
         out.add(Map<String, dynamic>.from(w));
       }
     }

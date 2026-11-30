@@ -1158,7 +1158,6 @@ class _BudgetPageState extends State<BudgetPage> {
             (_fPart.isEmpty || _ptOf(it) == _fPart) && _matchBudgetQ(it))
           it
     ];
-    _shownRows = shown;
     return NestedScrollView(
       headerSliverBuilder: (ctx, inner) => [
         SliverToBoxAdapter(
@@ -1206,7 +1205,6 @@ class _BudgetPageState extends State<BudgetPage> {
     );
   }
 
-  List<Map<String, dynamic>> _shownRows = [];
 
 
   num _planQty(Map<String, dynamic> it) {
@@ -1290,11 +1288,15 @@ class _BudgetPageState extends State<BudgetPage> {
       await _save();
       if (_planId == null) return;
     }
-    final rows = <Map<String, dynamic>>[];
-    for (final it in _shownRows) {
-      final q = _planQty(it);
-      if (q > 0) {
-        rows.add({
+    final srcItems = asList(_last?['items']);
+    List<Map<String, dynamic>> buildRows(String part) {
+      final out = <Map<String, dynamic>>[];
+      for (final it in srcItems) {
+        if (_fBrand.isNotEmpty && _brandOf(it) != _fBrand) continue;
+        if (part.isNotEmpty && _ptOf(it) != part) continue;
+        if (!_matchBudgetQ(it)) continue;
+        final q = _planQty(it);
+        out.add({
           'key': _keyOf(it),
           'name': pick(it, ['productName']),
           'imageUrl': pick(it, ['imageUrl']),
@@ -1304,9 +1306,38 @@ class _BudgetPageState extends State<BudgetPage> {
           'qty': q,
         });
       }
+      final seen = <String>{for (final it in srcItems) _keyOf(it)};
+      final q0 = _bq.text.trim().toLowerCase();
+      for (final pr in _prodById.values) {
+        final id = pick(pr, ['id', 'productId']);
+        if (id.isEmpty || seen.contains(id)) continue;
+        if (pick(pr, ['isActive']) == '0') continue;
+        final pt = _ptOf({'productId': id});
+        if (part.isNotEmpty && pt != part) continue;
+        final br = pick(pr, ['brandName']);
+        if (_fBrand.isNotEmpty && br != _fBrand) continue;
+        final nm = pick(pr, ['name', 'productName']);
+        if (q0.isNotEmpty && !nm.toLowerCase().contains(q0)) continue;
+        out.add({
+          'key': id,
+          'name': nm,
+          'imageUrl': pick(pr, ['imageUrl']),
+          'unit': pick(pr, ['unit']).isEmpty ? 'ອັນ' : pick(pr, ['unit']),
+          'brand': br,
+          'bin': pick(pr, ['binCodes', 'binCode']),
+          'qty': 0,
+        });
+      }
+      return out;
     }
+
+    String fltOf(String part) =>
+        [if (_fBrand.isNotEmpty) _fBrand, if (part.isNotEmpty) part]
+            .join(' • ');
+    var selPart = _fPart;
+    var rows = buildRows(selPart);
     if (!mounted) return;
-    if (rows.isEmpty) {
+    if (buildRows('').isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('ບໍ່ມີລາຍການທີ່ຕ້ອງຊື້')));
       return;
@@ -1315,19 +1346,31 @@ class _BudgetPageState extends State<BudgetPage> {
     final base = _planName.isEmpty ? 'ແຜນ' : _planName;
     final nameC = TextEditingController(text: '$base - ແຜນຊື້ ${old.length + 1}');
     final noteC = TextEditingController();
-    final total = rows.fold<num>(0, (a, r) => a + (r['qty'] as num));
-    final flt = [if (_fBrand.isNotEmpty) _fBrand, if (_fPart.isNotEmpty) _fPart]
-        .join(' • ');
+    num totalOf() => rows.fold<num>(0, (a, r) => a + (r['qty'] as num));
+    var flt = fltOf(selPart);
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
+      builder: (d) => StatefulBuilder(builder: (d, setD) => AlertDialog(
         title: const Text('ສ້າງແຜນຊື້'),
         content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${rows.length} ລາຍການ • ລວມ ${_n(total)}'),
+              Wrap(spacing: 8, children: [
+                for (final p in const ['', 'ອາໄຫຼ່ເຕັມ', 'ອາໄຫຼ່ຍ່ອຍ'])
+                  ChoiceChip(
+                    label: Text(p.isEmpty ? 'ທັງໝົດ' : p),
+                    selected: selPart == p,
+                    onSelected: (_) => setD(() {
+                      selPart = p;
+                      rows = buildRows(p);
+                      flt = fltOf(p);
+                    }),
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              Text('${rows.length} ລາຍການ • ລວມ ${_n(totalOf())}'),
               if (flt.isNotEmpty) Text(flt),
               const SizedBox(height: 8),
               TextField(
@@ -1344,10 +1387,10 @@ class _BudgetPageState extends State<BudgetPage> {
               onPressed: () => Navigator.pop(d, false),
               child: const Text('ຍົກເລີກ')),
           FilledButton(
-              onPressed: () => Navigator.pop(d, true),
+              onPressed: rows.isEmpty ? null : () => Navigator.pop(d, true),
               child: const Text('ບັນທຶກແຜນ')),
         ],
-      ),
+      )),
     );
     if (ok != true) return;
     final name = nameC.text.trim();

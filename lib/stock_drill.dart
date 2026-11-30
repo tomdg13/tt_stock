@@ -1,6 +1,7 @@
 // Stock drill-down: Brand > Model > products (qty, min, low flag, branch, bin).
 // Data: GET /stock/overview (one row per product x model x branch).
 import 'type_image.dart';
+import 'product_images.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
@@ -63,6 +64,47 @@ class _StockDrillState extends State<StockDrill> {
   void _reload() => setState(() {
         _f = Api.get('/stock/overview');
       });
+
+  Map<String, String> _pimg = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPimg();
+  }
+
+  Future<void> _loadPimg() async {
+    try {
+      final d = await Api.get('/products?limit=500');
+      final m = <String, String>{};
+      for (final e in asList(d)) {
+        final img = pick(e, ['imageUrl', 'image', 'photo']);
+        final id = pick(e, ['id', 'productId']);
+        if (img.isNotEmpty && id.isNotEmpty) m[id] = img;
+      }
+      if (mounted) setState(() => _pimg = m);
+    } catch (_) {}
+  }
+
+  Widget _pthumb(Pal p, String id) {
+    final ph = Container(
+      width: 40,
+      height: 40,
+      decoration:
+          BoxDecoration(color: p.bd, borderRadius: BorderRadius.circular(8)),
+      child: Icon(Icons.image_outlined, color: p.mut, size: 20),
+    );
+    final url = productImageUrl(_pimg[id] ?? '');
+    if (url.isEmpty) return ph;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(url,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => ph),
+    );
+  }
 
   @override
   void dispose() {
@@ -325,17 +367,21 @@ class _StockDrillState extends State<StockDrill> {
       final branch = pick(r, ['branchName']);
       final bin = pick(r, ['binCode']);
       dataRows.add(DataRow(cells: [
-        DataCell(Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(pick(r, ['productName']),
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            if (pick(r, ['unit']).isNotEmpty)
-              Text(pick(r, ['unit']),
-                  style: TextStyle(color: p.mut, fontSize: 12)),
-          ],
-        )),
+        DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+          _pthumb(p, pick(r, ['productId'])),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(pick(r, ['productName']),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (pick(r, ['unit']).isNotEmpty)
+                Text(pick(r, ['unit']),
+                    style: TextStyle(color: p.mut, fontSize: 12)),
+            ],
+          ),
+        ])),
         DataCell(Text(_fmt(mn), style: TextStyle(color: p.mut))),
         DataCell(Text(_fmt(q),
             style: TextStyle(

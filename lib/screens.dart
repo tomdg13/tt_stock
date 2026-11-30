@@ -1219,6 +1219,14 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => HistoryPage(atmId: atmId)))),
+              _act(
+                  Icons.receipt_long_outlined,
+                  'ໃບບິນທັງໝົດ',
+                  () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              WithdrawBillListPage(atmId: atmId)))),
             ]),
           ]),
         ),
@@ -1463,13 +1471,6 @@ class DashMenuScreen extends StatelessWidget {
             Colors.cyan,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const StockCountPage()))),
-      if (Api.can('REQUEST_SEND') || Api.can('REQUEST_APPROVE'))
-        _DashMenuItem(
-            Icons.move_to_inbox_outlined,
-            'Request Spare',
-            Colors.indigo,
-            () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const StockRequestsPage()))),
       if (Api.can('ISSUE') || Api.can('ATM_MANAGE') || Api.can('REPORT_VIEW'))
         _DashMenuItem(
             Icons.receipt_long_outlined,

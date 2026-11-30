@@ -308,24 +308,6 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
               color: Theme.of(context).colorScheme.surface,
               child: SafeArea(
                 child: Row(children: [
-                  act(
-                      Icons.inventory_2_outlined,
-                      'ຂໍອາໄຫຼ່',
-                      () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => RequestStatusPage(
-                                  terminal: Map<String, dynamic>.from(m))))),
-                  if (Api.can('ISSUE') || canManage)
-                    act(
-                        Icons.outbox_outlined,
-                        'ເບີກອາໄຫຼ່ໃໝ່',
-                        () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => WithdrawPage(
-                                    barcode: pick(m, ['barcode']),
-                                    atmId: pick(m, ['atmId']))))),
                   if (Api.can('ISSUE') || Api.can('REPORT_VIEW') || canManage)
                     act(Icons.receipt_long_outlined, 'ໃບເບີກ',
                         () => _openBill(m)),
