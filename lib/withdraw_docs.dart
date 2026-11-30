@@ -973,7 +973,7 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
               await Printing.layoutPdf(
                   onLayout: (_) async => bytes,
                   name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
-                  format: PdfPageFormat(
+                  format: const PdfPageFormat(
                       100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
             })));
     await _reloadW();
