@@ -15,7 +15,8 @@ import 'pages.dart';
 
 /// ຮັບເຂົ້າ tab: recent receipts grouped by PO -> tap a PO to see its items.
 class ReceiveHome extends StatefulWidget {
-  const ReceiveHome({super.key});
+  final String? openPo;
+  const ReceiveHome({super.key, this.openPo});
   @override
   State<ReceiveHome> createState() => _ReceiveHomeState();
 }
@@ -46,6 +47,25 @@ class _ReceiveHomeState extends State<ReceiveHome> {
   void initState() {
     super.initState();
     _loadActual();
+    if ((widget.openPo ?? '').isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _autoOpenPo());
+    }
+  }
+
+  Future<void> _autoOpenPo() async {
+    try {
+      final d = await _recent;
+      if (!mounted) return;
+      final want = (widget.openPo ?? '').trim().toUpperCase();
+      final match =
+          _group(asList(d)).where((x) => x.po.trim().toUpperCase() == want);
+      if (match.isNotEmpty) {
+        _openPo(match.first);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('PO ${widget.openPo} not found')));
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadActual() async {

@@ -7,6 +7,7 @@ import 'type_image.dart';
 import 'branch_price_table.dart';
 import 'report_docs_page.dart';
 import 'price_report_export.dart';
+import 'receive_home.dart' show ReceiveHome;
 
 class ReportAtmPartsPage extends StatefulWidget {
   const ReportAtmPartsPage({super.key});
@@ -760,6 +761,16 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     ]);
   }
 
+  void _openPoPage(String po) {
+    if (po.isEmpty || po == '-') return;
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: Text('PO $po')),
+                body: ReceiveHome(openPo: po))));
+  }
+
   Future<void> _showAtm(String id) async {
     Map<String, dynamic> d = <String, dynamic>{};
     try {
@@ -1110,6 +1121,9 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       ]));
     }
 
+    DataCell tapPo(DataCell c, String po) => DataCell(c.child,
+        onTap: (po.isEmpty || po == '-') ? null : () => _openPoPage(po));
+
     DataCell imgCell(String url) {
       const s = 44.0;
       const ic = SizedBox(
@@ -1167,10 +1181,10 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
                   cell(r[2], w: 220),
                   cell(r[3], w: 160),
                   cell(r[4], w: 60, st: bold),
-                  atmCell(r[5]),
-                  termCell(r[11]),
-                  cell(r[6], w: 130),
-                  cell(r[7], w: 90),
+                  (r[5] == 'Stock' || r[5] == '-') ? tapPo(atmCell(r[5]), r[7]) : atmCell(r[5]),
+                  tapPo(termCell(r[11]), r[7]),
+                  tapPo(cell(r[6], w: 130), r[7]),
+                  tapPo(cell(r[7], w: 90), r[7]),
                 ]),
               DataRow(
                   color: WidgetStatePropertyAll(cs.surfaceContainerHighest),
