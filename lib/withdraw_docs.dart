@@ -320,7 +320,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
   static const _tlTitle = <int, String>{
     2: 'ຂັ້ນ 2 · ເອກະສານທີ່ເຊັນແລ້ວ',
     3: 'ຂັ້ນ 3 · HQ ອະນຸມັດ',
-    4: 'ຂັ້ນ 4 · HQ ສົ່ງອາໄຫຼ່ / ສາຂາຮັບເຄື່ອງ',
+    4: 'ຂັ້ນ 4 · ສາຂາຮັບເຄື່ອງ',
+    8: 'HQ ສົ່ງອາໄຫຼ່ (ໃບນຳສົ່ງ ແລະ ຮູບເຄື່ອງ)',
     5: 'ຂັ້ນ 5 · ຕິດຕັ້ງ',
     6: 'ຂັ້ນ 6 · ສົ່ງຄືນ',
     7: 'ຂັ້ນ 7 · HQ ຮັບຄືນ ແລະ ປິດເຄດ',
@@ -328,7 +329,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
   static const _tlIcon = <int, IconData>{
     2: Icons.upload_file,
     3: Icons.verified_outlined,
-    4: Icons.local_shipping_outlined,
+    4: Icons.inventory_2_outlined,
+    8: Icons.local_shipping_outlined,
     5: Icons.build_outlined,
     6: Icons.undo,
     7: Icons.task_alt,
@@ -429,6 +431,26 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     );
   }
 
+  String _emptyText(int s) {
+    if (s == 8) {
+      final at = _wdWhen(widget.w['shippedAt']);
+      return at.isEmpty
+          ? 'ລໍຖ້າ HQ ສົ່ງອາໄຫຼ່'
+          : 'ສົ່ງແລ້ວ · $at (ບໍ່ມີໃບນຳສົ່ງ/ຮູບ)';
+    }
+    final passed = _status == 'closed' || s < _stage;
+    if (s == 3) {
+      if (!passed) return 'ລໍຖ້າ HQ ອະນຸມັດ';
+      final by = '${widget.w['approvedBy'] ?? ''}';
+      final at = _wdWhen(widget.w['approvedAt']);
+      final extra = [if (by.isNotEmpty) by, if (at.isNotEmpty) at].join(' · ');
+      return extra.isEmpty
+          ? 'ອະນຸມັດແລ້ວ (ບໍ່ມີເອກະສານ)'
+          : 'ອະນຸມັດແລ້ວ · $extra';
+    }
+    return passed ? 'ບໍ່ມີເອກະສານໃນຂັ້ນນີ້' : 'ຂັ້ນນີ້ຍັງບໍ່ມີເອກະສານ';
+  }
+
   Widget _timeline() {
     final cs = Theme.of(context).colorScheme;
     final mut = Theme.of(context).hintColor;
@@ -436,14 +458,25 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     final cold = base.withValues(alpha: 0.55);
     final by = <int, List<Map<String, dynamic>>>{};
     for (final d in _docs) {
-      final s = int.tryParse('${d['stage'] ?? ''}') ?? 2;
+      var s = int.tryParse('${d['stage'] ?? ''}') ?? 2;
+      final n = '${d['name'] ?? ''}';
+      if (s == 4 && (n.startsWith('SHIP-NOTE_') || n.startsWith('SHIP-PHOTO_'))) {
+        s = 8; // HQ ship step
+      }
       by.putIfAbsent(s, () => <Map<String, dynamic>>[]).add(d);
     }
+    final shipped = '${widget.w['shippedAt'] ?? ''}'.isNotEmpty;
+    final closed = _status == 'closed';
+    bool vis(int s) {
+      if ((by[s] ?? const <Map<String, dynamic>>[]).isNotEmpty) return true;
+      if (s == 8) return shipped || (!closed && _stage == 4);
+      if (s == 4) return closed || (shipped && _stage >= 4);
+      return closed ? true : s <= _stage;
+    }
+
     final stages = <int>[
-      for (var s = 7; s >= 2; s--)
-        if ((by[s] ?? const <Map<String, dynamic>>[]).isNotEmpty ||
-            (s == _stage && _status != 'closed'))
-          s
+      for (final s in const [7, 6, 5, 4, 8, 3, 2])
+        if (vis(s)) s
     ];
     if (stages.isEmpty) {
       return Padding(
@@ -462,7 +495,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
           by[s] ?? const <Map<String, dynamic>>[]);
       list.sort((x, y) => '${y['at']}'.compareTo('${x['at']}'));
       final top = gi == 0;
-      final done = list.isNotEmpty;
+      final done = list.isNotEmpty ||
+          (s == 8 && '${widget.w['shippedAt'] ?? ''}'.isNotEmpty);
       final bg = top
           ? (done ? Colors.green : cs.primary)
           : cs.surfaceContainerHighest;
@@ -490,7 +524,7 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
           dot(false),
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('ຂັ້ນນີ້ຍັງບໍ່ມີເອກະສານ',
+              child: Text(_emptyText(s),
                   style: TextStyle(color: cold, fontSize: 13))),
           17.0,
         ));
