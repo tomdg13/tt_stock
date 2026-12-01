@@ -62,7 +62,6 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   DateTimeRange? _range; // created-date filter
   int _view = 0; // 0 = list, 1 = table, 2 = group
   String _groupBy = 'status';
-  bool get _table => _view == 1;
   String _sortKey = 'date';
   bool _asc = false;
 
