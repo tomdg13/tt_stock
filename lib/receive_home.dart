@@ -308,6 +308,7 @@ class _PoPageState extends State<_PoPage> {
   int _tab = 0;
   int _viewMode = 0;
   List<Map<String, dynamic>> _terms = [];
+  Map<String, List<String>> _barcodesById = {};
   Map<String, String> _imgById = {};
   Map<String, String> _imgByName = {};
   Map<String, Map<String, String>> _prodInfo = {};
@@ -342,6 +343,7 @@ class _PoPageState extends State<_PoPage> {
     super.initState();
     _loadImgs();
     _loadTerms();
+    _loadBarcodes();
     _loadActualLak();
     if ((widget.highlightProductId ?? '').isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -535,6 +537,7 @@ class _PoPageState extends State<_PoPage> {
     try {
       final g = widget.group;
       if (_terms.isEmpty) await _loadTerms();
+      if (_barcodesById.isEmpty) await _loadBarcodes();
       final units = _expandUnits(g.items);
       String urlFor(Map<String, dynamic> m) {
         final nm = pick(m, ['productName', 'name', 'productId']);
@@ -612,7 +615,7 @@ class _PoPageState extends State<_PoPage> {
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
         boldRows: {0},
-        widths: [6, 14, 10, 22, 38, 30, 8, 12, 20, 24, 10],
+        widths: [6, 14, 10, 22, 38, 30, 8, 12, 20, 44, 10],
         images: images,
         rowHeights: heights,
       );
@@ -869,6 +872,24 @@ class _PoPageState extends State<_PoPage> {
     ]);
   }
 
+  Future<void> _loadBarcodes() async {
+    final ids = <String>{
+      for (final m in widget.group.items)
+        if (pick(m, ['productId']).isNotEmpty) pick(m, ['productId'])
+    };
+    final out = <String, List<String>>{};
+    await Future.wait(ids.map((id) async {
+      try {
+        final d =
+            await Api.get('/products/${Uri.encodeComponent(id)}/barcodes');
+        if (d is List) out[id] = d.map((e) => '$e').toList();
+      } catch (e) {
+        debugPrint('[PO] barcodes failed $id: $e');
+      }
+    }));
+    if (mounted) setState(() => _barcodesById = out);
+  }
+
   Future<void> _loadTerms() async {
     try {
       final d = await Api.get('/terminals?limit=5000');
@@ -924,7 +945,8 @@ class _PoPageState extends State<_PoPage> {
         c['amount'] = cost;
         final t = assign['${pick(m, ['itemId'])}#$i'];
         c['_terminal'] = t == null ? '-' : pick(t, ['barcode']);
-        c['_serial'] = t == null ? '-' : pick(t, ['serial']);
+        final bcs = _barcodesById[pick(m, ['productId'])] ?? const <String>[];
+        c['_serial'] = bcs.isEmpty ? '-' : bcs.join(' / ');
         final atmId = t == null ? '' : pick(t, ['atmId']);
         c['_atm'] = t == null ? '-' : (atmId.isEmpty ? 'Stock' : atmId);
         out.add(c);
@@ -943,7 +965,7 @@ class _PoPageState extends State<_PoPage> {
     const wBrand = 64.0;
     const wModel = 130.0;
     const wTerm = 120.0;
-    const wSerial = 160.0;
+    const wSerial = 260.0;
     const wAtm = 90.0;
     final showSn = _viewMode == 2;
     const wSub = 150.0;
