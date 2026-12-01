@@ -90,23 +90,6 @@ class _ReceiveHomeState extends State<ReceiveHome> {
     _reload();
   }
 
-  static const _labels = {
-    'type': 'ປະເພດ',
-    'movementType': 'ປະເພດ',
-    'productName': 'ສິນຄ້າ',
-    'name': 'ສິນຄ້າ',
-    'branchName': 'ສາຂາ',
-    'qty': 'ຈຳນວນ',
-    'quantity': 'ຈຳນວນ',
-    'grnNo': 'ເລກ GRN',
-    'refNo': 'ເລກອ້າງອີງ',
-    'poNo': 'PO',
-    'note': 'ໝາຍເຫດ',
-    'createdAt': 'ວັນທີ',
-    'receiptDate': 'ວັນທີຮັບເຂົ້າ',
-    'createdBy': 'ຜູ້ບັນທຶກ',
-    'userName': 'ຜູ້ບັນທຶກ',
-  };
 
   String _day(Map<String, dynamic> m) {
     final d = pick(m, _dateKeys);
@@ -319,6 +302,7 @@ class _PoPage extends StatefulWidget {
 
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
+  bool _tableView = false;
   Map<String, String> _imgById = {};
   Map<String, String> _imgByName = {};
   Map<String, double> _actualLak = {};
@@ -683,6 +667,96 @@ class _PoPageState extends State<_PoPage> {
     ]);
   }
 
+  Widget _itemTable(List<Map<String, dynamic>> items) {
+    final cs = Theme.of(context).colorScheme;
+    final canDel = Api.can('RECEIVE');
+    final cur0 = widget.group.currency;
+    double sumQty = 0;
+    double sumAmt = 0;
+    var n = 0;
+    final rows = <DataRow>[];
+    for (final m in items) {
+      n++;
+      final qty = num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta']));
+      final cost = num0(pick(m, ['unitCost']));
+      final aStr = pick(m, ['amount']);
+      final amt = aStr.isNotEmpty ? num0(aStr) : qty * cost;
+      final name = pick(m, ['productName', 'name', 'productId']);
+      sumQty += qty;
+      sumAmt += amt;
+      Future<void> open() async {
+        final r = await widget.onItem(m);
+        if (r == true && mounted) Navigator.pop(context);
+      }
+
+      rows.add(DataRow(
+        color: _isHl(m)
+            ? WidgetStatePropertyAll(cs.tertiaryContainer)
+            : null,
+        cells: [
+          DataCell(Text('$n'), onTap: open),
+          DataCell(_thumb(m, name), onTap: open),
+          DataCell(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              onTap: open),
+          DataCell(Text(fmtNum(qty)), onTap: open),
+          DataCell(Text(cost > 0 ? _money(cost) : '-'), onTap: open),
+          DataCell(
+              Text(amt > 0 ? _money(amt) : '-',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              onTap: open),
+          DataCell(canDel
+              ? IconButton(
+                  tooltip: 'ລຶບລາຍການ',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.delete_outline,
+                      size: 20, color: Colors.red.shade300),
+                  onPressed: () => _removeLine(m))
+              : const SizedBox.shrink()),
+        ],
+      ));
+    }
+    rows.add(DataRow(cells: [
+      const DataCell(SizedBox.shrink()),
+      const DataCell(SizedBox.shrink()),
+      const DataCell(
+          Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
+      DataCell(Text(fmtNum(sumQty),
+          style: const TextStyle(fontWeight: FontWeight.w800))),
+      const DataCell(SizedBox.shrink()),
+      DataCell(Text('${_money(sumAmt)} $cur0',
+          style: const TextStyle(fontWeight: FontWeight.w800))),
+      const DataCell(SizedBox.shrink()),
+    ]));
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columnSpacing: 16,
+        horizontalMargin: 8,
+        headingRowHeight: 40,
+        dataRowMinHeight: 56,
+        dataRowMaxHeight: 64,
+        showCheckboxColumn: false,
+        columns: const [
+          DataColumn(label: Text('#')),
+          DataColumn(label: Text('ຮູບ')),
+          DataColumn(label: Text('ສິນຄ້າ')),
+          DataColumn(label: Text('ຈຳນວນ'), numeric: true),
+          DataColumn(label: Text('ລາຄາ'), numeric: true),
+          DataColumn(label: Text('ລວມ'), numeric: true),
+          DataColumn(label: Text('')),
+        ],
+        rows: rows,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = widget.group;
@@ -696,6 +770,7 @@ class _PoPageState extends State<_PoPage> {
             ),
       body: _tab == 0
           ? ListView(
+                // ignore: deprecated_member_use
                 cacheExtent: (widget.highlightProductId ?? '').isEmpty ? null : 100000,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
@@ -751,21 +826,38 @@ class _PoPageState extends State<_PoPage> {
                             color: Theme.of(context).colorScheme.primary)),
                   ),
                 const Divider(height: 24),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                Row(children: [
+                  TextButton.icon(
                     onPressed: _addProduct,
                     icon: const Icon(Icons.add),
                     label: const Text('ເພີ່ມສິນຄ້າ'),
                   ),
-                ),
+                  const Spacer(),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact),
+                    segments: const [
+                      ButtonSegment<bool>(
+                          value: false, icon: Icon(Icons.view_list_outlined)),
+                      ButtonSegment<bool>(
+                          value: true, icon: Icon(Icons.table_chart_outlined)),
+                    ],
+                    selected: {_tableView},
+                    onSelectionChanged: (s) =>
+                        setState(() => _tableView = s.first),
+                  ),
+                ]),
+                if (_tableView)
+                  _itemTable(g.items)
+                else
                 for (final m in g.items)
                   Row(children: [
                     Expanded(
                       child: InkWell(
                         onTap: () async {
                           final r = await widget.onItem(m);
-                          if (r == true && mounted) Navigator.pop(context);
+                          if (r == true && context.mounted) Navigator.pop(context);
                         },
                         child: _hlWrap(m, _itemRow(m)),
                       ),
@@ -2215,7 +2307,6 @@ class _PoPayTabState extends State<_PoPayTab> {
         final remaining = num0(s['remaining']);
         final pays = asList(s['payments']);
         final extras = asList(s['extras']);
-        final baseTotal = num0(s['baseTotal']).toDouble();
         final frac = total > 0 ? (paid / total).clamp(0.0, 1.0) : 0.0;
         final done = total > 0 && remaining <= 0.004;
         return ListView(
