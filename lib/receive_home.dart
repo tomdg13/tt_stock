@@ -302,7 +302,7 @@ class _PoPage extends StatefulWidget {
 
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
-  bool _tableView = false;
+  int _viewMode = 0;
   Map<String, String> _imgById = {};
   Map<String, String> _imgByName = {};
   Map<String, Map<String, String>> _prodInfo = {};
@@ -695,17 +695,25 @@ class _PoPageState extends State<_PoPage> {
         label: const Text('ເພີ່ມສິນຄ້າ'),
       ),
       const Spacer(),
-      SegmentedButton<bool>(
+      SegmentedButton<int>(
         showSelectedIcon: false,
         style: const ButtonStyle(visualDensity: VisualDensity.compact),
         segments: const [
-          ButtonSegment<bool>(
-              value: false, icon: Icon(Icons.view_list_outlined)),
-          ButtonSegment<bool>(
-              value: true, icon: Icon(Icons.table_chart_outlined)),
+          ButtonSegment<int>(
+              value: 0,
+              icon: Icon(Icons.view_list_outlined),
+              tooltip: 'ລາຍການ'),
+          ButtonSegment<int>(
+              value: 1,
+              icon: Icon(Icons.table_chart_outlined),
+              tooltip: 'ຕາຕະລາງ'),
+          ButtonSegment<int>(
+              value: 2,
+              icon: Icon(Icons.format_list_numbered),
+              tooltip: 'ລາຍລະອຽດ (ແຍກຊິ້ນ)'),
         ],
-        selected: {_tableView},
-        onSelectionChanged: (s) => setState(() => _tableView = s.first),
+        selected: {_viewMode},
+        onSelectionChanged: (s) => setState(() => _viewMode = s.first),
       ),
     ]);
   }
@@ -726,14 +734,32 @@ class _PoPageState extends State<_PoPage> {
           _viewToggleRow(),
         ]),
       ),
-      Expanded(child: _itemTable(g.items)),
+      Expanded(
+          child: _itemTable(
+              _viewMode == 2 ? _expandUnits(g.items) : g.items)),
     ]);
+  }
+
+  List<Map<String, dynamic>> _expandUnits(List<Map<String, dynamic>> items) {
+    final out = <Map<String, dynamic>>[];
+    for (final m in items) {
+      final qty = num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta']));
+      final cost = num0(pick(m, ['unitCost']));
+      final cnt = qty.round() < 1 ? 1 : qty.round();
+      for (var i = 0; i < cnt; i++) {
+        final c = Map<String, dynamic>.from(m);
+        c['qtyChange'] = 1;
+        c['amount'] = cost;
+        out.add(c);
+      }
+    }
+    return out;
   }
 
   Widget _itemTable(List<Map<String, dynamic>> items) {
     final cs = Theme.of(context).colorScheme;
     final p = pal(context);
-    final canDel = Api.can('RECEIVE');
+    final canDel = _viewMode < 2 && Api.can('RECEIVE');
     final cur0 = widget.group.currency;
     const wNo = 36.0;
     const wImg = 60.0;
@@ -904,7 +930,7 @@ class _PoPageState extends State<_PoPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
       body: _tab == 0
-          ? (_tableView ? _tableBody(g) : ListView(
+          ? (_viewMode > 0 ? _tableBody(g) : ListView(
                 // ignore: deprecated_member_use
                 cacheExtent: (widget.highlightProductId ?? '').isEmpty ? null : 100000,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
