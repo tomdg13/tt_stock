@@ -303,6 +303,7 @@ class _PoPage extends StatefulWidget {
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
   int _viewMode = 0;
+  List<Map<String, dynamic>> _terms = [];
   Map<String, String> _imgById = {};
   Map<String, String> _imgByName = {};
   Map<String, Map<String, String>> _prodInfo = {};
@@ -336,6 +337,7 @@ class _PoPageState extends State<_PoPage> {
   void initState() {
     super.initState();
     _loadImgs();
+    _loadTerms();
     _loadActualLak();
     if ((widget.highlightProductId ?? '').isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -366,6 +368,7 @@ class _PoPageState extends State<_PoPage> {
             'type': pick(m, ['partType']).toUpperCase(),
             'parent': pick(m, ['parentProductId']),
             'brand': pick(m, ['brandName']),
+            'typeId': pick(m, ['typeId']),
             'model': m['modelNames'] is List
                 ? (m['modelNames'] as List).map((e) => '$e').join('/')
                 : '',
@@ -744,7 +747,50 @@ class _PoPageState extends State<_PoPage> {
     ]);
   }
 
+  Future<void> _loadTerms() async {
+    try {
+      final d = await Api.get('/terminals?limit=5000');
+      final list = asList(d);
+      final res = <Map<String, dynamic>>[];
+      for (final e in list) {
+        if (e is Map) res.add(Map<String, dynamic>.from(e));
+      }
+      if (mounted) setState(() => _terms = res);
+    } catch (e) {
+      debugPrint('[PO] load terminals failed: $e');
+    }
+  }
+
+  String _normPo(String v) =>
+      v.trim().toUpperCase().replaceFirst(RegExp(r'^PO0+'), 'PO');
+
   List<Map<String, dynamic>> _expandUnits(List<Map<String, dynamic>> items) {
+    final po = _normPo(widget.group.po);
+    final terms = _terms
+        .where((t) => _normPo(pick(t, ['poNumber', 'poNo'])) == po)
+        .toList();
+    terms.sort((a, b) => num0(pick(a, ['terminalId']))
+        .compareTo(num0(pick(b, ['terminalId']))));
+    final pool = <String, List<Map<String, dynamic>>>{};
+    for (final t in terms) {
+      pool.putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[]).add(t);
+    }
+    final order = [...items];
+    order.sort((a, b) =>
+        num0(pick(a, ['itemId'])).compareTo(num0(pick(b, ['itemId']))));
+    final used = <String, int>{};
+    final assign = <String, Map<String, dynamic>>{};
+    for (final m in order) {
+      final qty = num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta']));
+      final cnt = qty.round() < 1 ? 1 : qty.round();
+      final ty = _prodInfo[pick(m, ['productId'])]?['typeId'] ?? '';
+      final list = pool[ty] ?? const <Map<String, dynamic>>[];
+      for (var i = 0; i < cnt; i++) {
+        final k = used[ty] ?? 0;
+        used[ty] = k + 1;
+        if (k < list.length) assign['${pick(m, ['itemId'])}#$i'] = list[k];
+      }
+    }
     final out = <Map<String, dynamic>>[];
     for (final m in items) {
       final qty = num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta']));
@@ -754,6 +800,9 @@ class _PoPageState extends State<_PoPage> {
         final c = Map<String, dynamic>.from(m);
         c['qtyChange'] = 1;
         c['amount'] = cost;
+        final t = assign['${pick(m, ['itemId'])}#$i'];
+        c['_terminal'] = t == null ? '-' : pick(t, ['barcode']);
+        c['_serial'] = t == null ? '-' : pick(t, ['serial']);
         out.add(c);
       }
     }
@@ -769,13 +818,16 @@ class _PoPageState extends State<_PoPage> {
     const wImg = 60.0;
     const wBrand = 64.0;
     const wModel = 130.0;
+    const wTerm = 120.0;
+    const wSerial = 160.0;
+    final showSn = _viewMode == 2;
     const wSub = 150.0;
     const wFull = 150.0;
     const wQty = 56.0;
     const wPrice = 84.0;
     const wAmt = 100.0;
     const wDel = 84.0;
-    const tableW = wNo +
+    final tableW = wNo +
         wImg +
         wBrand +
         wModel +
@@ -784,6 +836,7 @@ class _PoPageState extends State<_PoPage> {
         wQty +
         wPrice +
         wAmt +
+        (showSn ? wTerm + wSerial : 0) +
         wDel +
         16;
 
@@ -825,6 +878,10 @@ class _PoPageState extends State<_PoPage> {
         head(wQty, 'ຈຳນວນ', right: true),
         head(wPrice, 'ລາຄາ', right: true),
         head(wAmt, 'ລວມ', right: true),
+        if (showSn) ...[
+          head(wTerm, 'Terminal'),
+          head(wSerial, 'Serial / Barcode'),
+        ],
         head(wDel, ''),
       ]),
     );
@@ -896,6 +953,18 @@ class _PoPageState extends State<_PoPage> {
                 Text(amt > 0 ? _money(amt) : '-',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 al: Alignment.centerRight),
+            if (showSn) ...[
+              cell(
+                  wTerm,
+                  Text(pick(m, ['_terminal']).isEmpty ? '-' : pick(m, ['_terminal']),
+                      style: const TextStyle(fontSize: 13))),
+              cell(
+                  wSerial,
+                  Text(pick(m, ['_serial']).isEmpty ? '-' : pick(m, ['_serial']),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13))),
+            ],
             SizedBox(
               width: wDel,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
