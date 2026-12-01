@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as imglib;
 import 'po_docs_tab.dart';
 import "po_actual_ui.dart";
 import "po_excel.dart";
@@ -532,6 +536,20 @@ class _PoPageState extends State<_PoPage> {
       final g = widget.group;
       if (_terms.isEmpty) await _loadTerms();
       final units = _expandUnits(g.items);
+      String urlFor(Map<String, dynamic> m) {
+        final nm = pick(m, ['productName', 'name', 'productId']);
+        final v = _imgById[pick(m, ['productId'])] ??
+            _imgByName[nm.toLowerCase()] ??
+            '';
+        return productImageUrl(v);
+      }
+
+      final thumbs = await _poThumbs(<String>{
+        for (final m in units)
+          if (urlFor(m).isNotEmpty) urlFor(m)
+      });
+      final images = <XlImage>[];
+      final heights = <int, double>{};
       final rows = <List<Object>>[
         <Object>[
           'No',
@@ -559,6 +577,18 @@ class _PoPageState extends State<_PoPage> {
         final atm = pick(m, ['_atm']);
         final term = pick(m, ['_terminal']);
         final ser = pick(m, ['_serial']);
+        final tu = urlFor(m);
+        final th = thumbs[tu];
+        if (th != null) {
+          images.add(XlImage(
+              row: rows.length,
+              col: 1,
+              key: tu,
+              bytes: th.bytes,
+              w: th.w,
+              h: th.h));
+          heights[rows.length] = 40.0;
+        }
         rows.add(<Object>[
           n,
           '',
@@ -583,6 +613,8 @@ class _PoPageState extends State<_PoPage> {
         rows: rows,
         boldRows: {0},
         widths: [6, 14, 10, 22, 38, 30, 8, 12, 20, 24, 10],
+        images: images,
+        rowHeights: heights,
       );
     } catch (e) {
       debugPrint('[PO] export units excel failed: $e');
@@ -2899,6 +2931,40 @@ Future<void> _exportPoExcel(BuildContext context, _PoGroup g) async {
     debugPrint('[PO] export excel failed: $e');
     messenger.showSnackBar(SnackBar(content: Text('ດາວໂຫຼດບໍ່ສຳເລັດ: $e')));
   }
+}
+
+class _PoThumb {
+  final Uint8List bytes;
+  final int w;
+  final int h;
+  const _PoThumb(this.bytes, this.w, this.h);
+}
+
+List<Object>? _poMakeThumb(Uint8List b) {
+  final im = imglib.decodeImage(b);
+  if (im == null) return null;
+  final sq = imglib.copyResizeCropSquare(im, size: 96);
+  final jpg = Uint8List.fromList(imglib.encodeJpg(sq, quality: 78));
+  return <Object>[jpg, 48, 48];
+}
+
+Future<Map<String, _PoThumb>> _poThumbs(Set<String> urls) async {
+  final out = <String, _PoThumb>{};
+  await Future.wait(urls.map((u) async {
+    try {
+      final res =
+          await http.get(Uri.parse(u)).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final r = await compute(_poMakeThumb, res.bodyBytes);
+        if (r != null) {
+          out[u] = _PoThumb(r[0] as Uint8List, r[1] as int, r[2] as int);
+        }
+      }
+    } catch (e) {
+      debugPrint('[PO] image failed $u: $e');
+    }
+  }));
+  return out;
 }
 
 String _lakFmt(Object? v) {
