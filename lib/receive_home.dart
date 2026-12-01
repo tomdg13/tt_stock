@@ -500,6 +500,96 @@ class _PoPageState extends State<_PoPage> {
     if (ok == true && mounted) Navigator.pop(context, true);
   }
 
+  Future<void> _excelMenu() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.request_quote_outlined),
+            title: const Text('ໄຟລ໌ PO (ລາຄາ LAK)'),
+            onTap: () => Navigator.pop(c, 1),
+          ),
+          ListTile(
+            leading: const Icon(Icons.format_list_numbered),
+            title: const Text('ລາຍງານແຍກຊິ້ນ (Terminal / Serial)'),
+            onTap: () => Navigator.pop(c, 2),
+          ),
+        ]),
+      ),
+    );
+    if (choice == null || mounted == false) return;
+    if (choice == 1) {
+      await _exportPoExcel(context, widget.group);
+    } else {
+      await _exportUnitsExcel();
+    }
+  }
+
+  Future<void> _exportUnitsExcel() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final g = widget.group;
+      if (_terms.isEmpty) await _loadTerms();
+      final units = _expandUnits(g.items);
+      final rows = <List<Object>>[
+        <Object>[
+          'No',
+          'Image',
+          'Brand',
+          'Model',
+          'Full part',
+          'Part',
+          'Amount',
+          'ATM',
+          'Terminal',
+          'Serial / Barcode',
+          'PO'
+        ],
+      ];
+      var n = 0;
+      for (final m in units) {
+        n++;
+        final name = pick(m, ['productName', 'name', 'productId']);
+        final pinfo =
+            _prodInfo[pick(m, ['productId'])] ?? const <String, String>{};
+        final isPartial = pinfo['type'] == 'PARTIAL';
+        final parentName =
+            isPartial ? (_prodInfo[pinfo['parent'] ?? '']?['name'] ?? '') : '';
+        final atm = pick(m, ['_atm']);
+        final term = pick(m, ['_terminal']);
+        final ser = pick(m, ['_serial']);
+        rows.add(<Object>[
+          n,
+          '',
+          pinfo['brand'] ?? '',
+          pinfo['model'] ?? '',
+          isPartial ? (parentName.isEmpty ? name : parentName) : name,
+          isPartial ? name : '-',
+          1,
+          atm.isEmpty ? '-' : atm,
+          term.isEmpty ? '-' : term,
+          ser.isEmpty ? '-' : ser,
+          g.po,
+        ]);
+      }
+      final safe = g.po.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final tn = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final stamp =
+          '${two(tn.month)}${two(tn.day)}_${two(tn.hour)}${two(tn.minute)}';
+      await sharePoXlsx(
+        fileName: 'PO_${safe}_units_$stamp.xlsx',
+        rows: rows,
+        boldRows: {0},
+        widths: [6, 14, 10, 22, 38, 30, 8, 12, 20, 24, 10],
+      );
+    } catch (e) {
+      debugPrint('[PO] export units excel failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text('ດາວໂຫຼດບໍ່ສຳເລັດ: $e')));
+    }
+  }
+
   Future<void> _removeLine(Map<String, dynamic> m) async {
     void toast(String t) =>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -1141,7 +1231,7 @@ class _PoPageState extends State<_PoPage> {
             return;
           }
           if (i == 3) {
-            _exportPoExcel(context, widget.group);
+            _excelMenu();
             return;
           }
           setState(() => _tab = i);
