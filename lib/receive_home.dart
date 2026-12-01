@@ -365,6 +365,10 @@ class _PoPageState extends State<_PoPage> {
             'name': pick(m, ['name', 'productName']),
             'type': pick(m, ['partType']).toUpperCase(),
             'parent': pick(m, ['parentProductId']),
+            'brand': pick(m, ['brandName']),
+            'model': m['modelNames'] is List
+                ? (m['modelNames'] as List).map((e) => '$e').join('/')
+                : '',
           };
         }
         final img = pick(m, ['imageUrl', 'image', 'photo']);
@@ -763,13 +767,25 @@ class _PoPageState extends State<_PoPage> {
     final cur0 = widget.group.currency;
     const wNo = 36.0;
     const wImg = 60.0;
+    const wBrand = 64.0;
+    const wModel = 130.0;
     const wSub = 150.0;
     const wFull = 150.0;
     const wQty = 56.0;
     const wPrice = 84.0;
     const wAmt = 100.0;
     const wDel = 84.0;
-    const tableW = wNo + wImg + wSub + wFull + wQty + wPrice + wAmt + wDel + 16;
+    const tableW = wNo +
+        wImg +
+        wBrand +
+        wModel +
+        wSub +
+        wFull +
+        wQty +
+        wPrice +
+        wAmt +
+        wDel +
+        16;
 
     Widget cell(double w, Widget child,
         {Alignment al = Alignment.centerLeft}) {
@@ -802,6 +818,8 @@ class _PoPageState extends State<_PoPage> {
       child: Row(children: [
         head(wNo, '#'),
         head(wImg, 'ຮູບ'),
+        head(wBrand, 'Brand'),
+        head(wModel, 'Model'),
         head(wSub, 'ອາໄຫຼ່ຍ່ອຍ'),
         head(wFull, 'ອາໄຫຼ່ເຕັມ'),
         head(wQty, 'ຈຳນວນ', right: true),
@@ -850,6 +868,16 @@ class _PoPageState extends State<_PoPage> {
           child: Row(children: [
             cell(wNo, Text('$n')),
             cell(wImg, _thumb(m, name)),
+            cell(
+                wBrand,
+                Text((pinfo['brand'] ?? '').isEmpty ? '-' : (pinfo['brand'] ?? ''),
+                    maxLines: 2, overflow: TextOverflow.ellipsis)),
+            cell(
+                wModel,
+                Text((pinfo['model'] ?? '').isEmpty ? '-' : (pinfo['model'] ?? ''),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13))),
             cell(wSub,
                 Text(subText,
                     maxLines: 2,
