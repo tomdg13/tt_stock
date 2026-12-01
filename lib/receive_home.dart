@@ -803,6 +803,8 @@ class _PoPageState extends State<_PoPage> {
         final t = assign['${pick(m, ['itemId'])}#$i'];
         c['_terminal'] = t == null ? '-' : pick(t, ['barcode']);
         c['_serial'] = t == null ? '-' : pick(t, ['serial']);
+        final atmId = t == null ? '' : pick(t, ['atmId']);
+        c['_atm'] = t == null ? '-' : (atmId.isEmpty ? 'Stock' : atmId);
         out.add(c);
       }
     }
@@ -820,6 +822,7 @@ class _PoPageState extends State<_PoPage> {
     const wModel = 130.0;
     const wTerm = 120.0;
     const wSerial = 160.0;
+    const wAtm = 90.0;
     final showSn = _viewMode == 2;
     const wSub = 150.0;
     const wFull = 150.0;
@@ -836,7 +839,7 @@ class _PoPageState extends State<_PoPage> {
         wQty +
         wPrice +
         wAmt +
-        (showSn ? wTerm + wSerial : 0) +
+        (showSn ? wAtm + wTerm + wSerial : 0) +
         wDel +
         16;
 
@@ -879,6 +882,7 @@ class _PoPageState extends State<_PoPage> {
         head(wPrice, 'ລາຄາ', right: true),
         head(wAmt, 'ລວມ', right: true),
         if (showSn) ...[
+          head(wAtm, 'ATM'),
           head(wTerm, 'Terminal'),
           head(wSerial, 'Serial / Barcode'),
         ],
@@ -954,6 +958,10 @@ class _PoPageState extends State<_PoPage> {
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 al: Alignment.centerRight),
             if (showSn) ...[
+              cell(
+                  wAtm,
+                  Text(pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
+                      style: const TextStyle(fontSize: 13))),
               cell(
                   wTerm,
                   Text(pick(m, ['_terminal']).isEmpty ? '-' : pick(m, ['_terminal']),
