@@ -894,11 +894,13 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       recvBM.putIfAbsent(rk, () => <String>[inf[0], inf[1]]);
     }
     final capOn = _pinfo.isNotEmpty && _ptById.isNotEmpty;
+    final onePo = _selPos.length == 1;
     bool poOk(String po) => _selPos.isEmpty || _selPos.contains(po);
     final grp = <String, List<dynamic>>{};
     for (final t in termsOn) {
       final tp = _normPo(pick(t, ['poNo']));
       if (poOk(tp) == false) continue;
+      if (onePo && pick(t, ['fullPart']).toLowerCase().startsWith('monitor')) continue;
       grp
           .putIfAbsent('$tp|${pick(t, ['fullPart'])}', () => <dynamic>[])
           .add(t);
@@ -916,7 +918,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         }
         return c;
       });
-      final cap = capOn ? (recvQ[gk] ?? 0) : list.length;
+      final cap = (capOn && !onePo) ? (recvQ[gk] ?? 0) : list.length;
       var shown = 0;
       for (final t in list) {
         if (shown >= cap) {
@@ -943,7 +945,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       }
       shownByKey[gk] = shown;
     }
-    if (capOn && (_ptype == 'PARTIAL') == false) {
+    if (capOn && !onePo && (_ptype == 'PARTIAL') == false) {
       recvQ.forEach((rk, q) {
         final cut = rk.indexOf('|');
         final po = rk.substring(0, cut);
@@ -974,7 +976,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
           .putIfAbsent(uk, () => <List<dynamic>>[])
           .add(<dynamic>[u, _v(u['qty']).round()]);
     }
-    if (capOn && (_ptype == 'FULL') == false) {
+    if (capOn && !onePo && (_ptype == 'FULL') == false) {
       for (final e in _itemsAll) {
         final pid = pick(e, ['productId']);
         if ((_ptById[pid] ?? 'FULL') == 'PARTIAL') {
@@ -1009,6 +1011,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     }
     var leftN = 0;
     usedPool.forEach((uk, list) {
+      if (onePo) return;
       for (final pe in list) {
         final rem = pe[1] as int;
         if (rem <= 0) continue;
