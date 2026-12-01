@@ -16,7 +16,8 @@ import 'pages.dart';
 /// ຮັບເຂົ້າ tab: recent receipts grouped by PO -> tap a PO to see its items.
 class ReceiveHome extends StatefulWidget {
   final String? openPo;
-  const ReceiveHome({super.key, this.openPo});
+  final String? highlightProductId;
+  const ReceiveHome({super.key, this.openPo, this.highlightProductId});
   @override
   State<ReceiveHome> createState() => _ReceiveHomeState();
 }
@@ -56,9 +57,10 @@ class _ReceiveHomeState extends State<ReceiveHome> {
     try {
       final d = await _recent;
       if (!mounted) return;
-      final want = (widget.openPo ?? '').trim().toUpperCase();
+      String dg(String v) => v.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      final want = dg(widget.openPo ?? '');
       final match =
-          _group(asList(d)).where((x) => x.po.trim().toUpperCase() == want);
+          _group(asList(d)).where((x) => dg(x.po) == want);
       if (match.isNotEmpty) {
         _openPo(match.first);
       } else {
@@ -164,7 +166,13 @@ class _ReceiveHomeState extends State<ReceiveHome> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _PoPage(group: g, onItem: _openDetail),
+        builder: (_) => _PoPage(
+            group: g,
+            onItem: _openDetail,
+            highlightProductId:
+                g.po.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '') == (widget.openPo ?? '').replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '')
+                    ? widget.highlightProductId
+                    : null),
       ),
     ).then((r) async {
       _loadActual();
@@ -302,7 +310,9 @@ class _PoGroup {
 class _PoPage extends StatefulWidget {
   final _PoGroup group;
   final Future<bool?> Function(Map<String, dynamic>) onItem;
-  const _PoPage({required this.group, required this.onItem});
+  final String? highlightProductId;
+  const _PoPage(
+      {required this.group, required this.onItem, this.highlightProductId});
   @override
   State<_PoPage> createState() => _PoPageState();
 }
@@ -313,12 +323,48 @@ class _PoPageState extends State<_PoPage> {
   Map<String, String> _imgByName = {};
   Map<String, double> _actualLak = {};
   String _actualInfo = '';
+  final Map<String, GlobalKey> _hlKeys = {};
+
+  bool _isHl(Map<String, dynamic> m) {
+    final h = widget.highlightProductId ?? '';
+    return h.isNotEmpty && pick(m, ['productId']) == h;
+  }
+
+  Widget _hlWrap(Map<String, dynamic> m, Widget child) {
+    if (!_isHl(m)) return child;
+    final id = pick(m, ['itemId']);
+    final k = _hlKeys.putIfAbsent(
+        id.isNotEmpty ? id : '${identityHashCode(m)}', () => GlobalKey());
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      key: k,
+      decoration: BoxDecoration(
+        color: cs.tertiaryContainer.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: cs.tertiary, width: 1.5),
+      ),
+      child: child,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _loadImgs();
     _loadActualLak();
+    if ((widget.highlightProductId ?? '').isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final k in _hlKeys.values) {
+          final c = k.currentContext;
+          if (c != null) {
+            Scrollable.ensureVisible(c,
+                duration: const Duration(milliseconds: 400), alignment: 0.3);
+            break;
+          }
+        }
+      });
+    }
   }
 
   Future<void> _loadImgs() async {
@@ -650,6 +696,7 @@ class _PoPageState extends State<_PoPage> {
             ),
       body: _tab == 0
           ? ListView(
+                cacheExtent: (widget.highlightProductId ?? '').isEmpty ? null : 100000,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
                 Text(
@@ -720,7 +767,7 @@ class _PoPageState extends State<_PoPage> {
                           final r = await widget.onItem(m);
                           if (r == true && mounted) Navigator.pop(context);
                         },
-                        child: _itemRow(m),
+                        child: _hlWrap(m, _itemRow(m)),
                       ),
                     ),
                     if (Api.can('RECEIVE'))

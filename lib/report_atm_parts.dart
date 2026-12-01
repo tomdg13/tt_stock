@@ -761,14 +761,14 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     ]);
   }
 
-  void _openPoPage(String po) {
+  void _openPoPage(String po, [String pid = '']) {
     if (po.isEmpty || po == '-') return;
     Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => Scaffold(
                 appBar: AppBar(title: Text('PO $po')),
-                body: ReceiveHome(openPo: po))));
+                body: ReceiveHome(openPo: po, highlightProductId: pid))));
   }
 
   Future<void> _showAtm(String id) async {
@@ -873,6 +873,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         '$used',
         img,
         f(term),
+        id,
       ];
     }
 
@@ -1121,8 +1122,8 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       ]));
     }
 
-    DataCell tapPo(DataCell c, String po) => DataCell(c.child,
-        onTap: (po.isEmpty || po == '-') ? null : () => _openPoPage(po));
+    DataCell tapPo(DataCell c, String po, [String pid = '']) => DataCell(c.child,
+        onTap: (po.isEmpty || po == '-') ? null : () => _openPoPage(po, pid));
 
     DataCell imgCell(String url) {
       const s = 44.0;
@@ -1181,10 +1182,10 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
                   cell(r[2], w: 220),
                   cell(r[3], w: 160),
                   cell(r[4], w: 60, st: bold),
-                  (r[5] == 'Stock' || r[5] == '-') ? tapPo(atmCell(r[5]), r[7]) : atmCell(r[5]),
-                  tapPo(termCell(r[11]), r[7]),
-                  tapPo(cell(r[6], w: 130), r[7]),
-                  tapPo(cell(r[7], w: 90), r[7]),
+                  (r[5] == 'Stock' || r[5] == '-') ? tapPo(atmCell(r[5]), r[7], r.length > 12 ? r[12] : '') : atmCell(r[5]),
+                  tapPo(termCell(r[11]), r[7], r.length > 12 ? r[12] : ''),
+                  tapPo(cell(r[6], w: 130), r[7], r.length > 12 ? r[12] : ''),
+                  tapPo(cell(r[7], w: 90), r[7], r.length > 12 ? r[12] : ''),
                 ]),
               DataRow(
                   color: WidgetStatePropertyAll(cs.surfaceContainerHighest),
