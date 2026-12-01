@@ -2,7 +2,7 @@ import 'po_docs_tab.dart';
 import "po_actual_ui.dart";
 import "po_excel.dart";
 import 'product_images.dart';
-import 'crud.dart' show CrudDetail;
+import 'crud.dart' show CrudDetail, openEdit;
 import 'specs.dart' show crudSpec;
 import 'package:flutter/material.dart';
 import 'api.dart';
@@ -402,6 +402,15 @@ class _PoPageState extends State<_PoPage> {
     if (mounted) _loadImgs();
   }
 
+  Future<void> _editProduct(Map<String, dynamic> m) async {
+    final id = pick(m, ['productId']);
+    if (id.isEmpty) return;
+    final sp = crudSpec('prod');
+    if (sp == null || !mounted) return;
+    final ok = await openEdit(context, sp, {'id': id});
+    if (ok && mounted) _loadImgs();
+  }
+
   Widget _thumb(Map<String, dynamic> m, String name) {
     final p = pal(context);
     final v = _imgById[pick(m, ['productId'])] ??
@@ -733,7 +742,7 @@ class _PoPageState extends State<_PoPage> {
     const wQty = 56.0;
     const wPrice = 84.0;
     const wAmt = 100.0;
-    const wDel = 44.0;
+    const wDel = 84.0;
     const tableW = wNo + wImg + wSub + wFull + wQty + wPrice + wAmt + wDel + 16;
 
     Widget cell(double w, Widget child,
@@ -835,14 +844,21 @@ class _PoPageState extends State<_PoPage> {
                 al: Alignment.centerRight),
             SizedBox(
               width: wDel,
-              child: canDel
-                  ? IconButton(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (Api.can('PRODUCT_MANAGE'))
+                  IconButton(
+                      tooltip: 'ແກ້ໄຂສິນຄ້າ',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      onPressed: () => _editProduct(m)),
+                if (canDel)
+                  IconButton(
                       tooltip: 'ລຶບລາຍການ',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(Icons.delete_outline,
                           size: 20, color: Colors.red.shade300),
-                      onPressed: () => _removeLine(m))
-                  : null,
+                      onPressed: () => _removeLine(m)),
+              ]),
             ),
           ]),
         ),
@@ -957,6 +973,16 @@ class _PoPageState extends State<_PoPage> {
                         child: _hlWrap(m, _itemRow(m)),
                       ),
                     ),
+                    if (Api.can('PRODUCT_MANAGE'))
+                      IconButton(
+                        tooltip: 'ແກ້ໄຂສິນຄ້າ',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 36, minHeight: 36),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        onPressed: () => _editProduct(m),
+                      ),
                     if (Api.can('RECEIVE'))
                       IconButton(
                         tooltip: 'ລຶບລາຍການ',
