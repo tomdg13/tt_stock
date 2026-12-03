@@ -1354,6 +1354,9 @@ class _ItemPage extends StatefulWidget {
   State<_ItemPage> createState() => _ItemPageState();
 }
 
+String _itemPoKey(String v) =>
+    v.trim().toUpperCase().replaceFirst(RegExp(r'^PO0+'), 'PO');
+
 class _ItemPageState extends State<_ItemPage> {
   int _tab = 0;
   List<String> _imgs = [];
@@ -1362,6 +1365,7 @@ class _ItemPageState extends State<_ItemPage> {
   void initState() {
     super.initState();
     _loadImages();
+    _loadMapping();
   }
 
   Future<void> _loadImages() async {
@@ -1390,6 +1394,109 @@ class _ItemPageState extends State<_ItemPage> {
     } catch (e) {
       debugPrint('[ITEM] images failed: $e');
     }
+  }
+
+  List<Map<String, String>> _units = [];
+  bool _mapLoading = true;
+
+  Future<void> _loadMapping() async {
+    try {
+      final po = pick(widget.item, ['poNo']);
+      final myId = pick(widget.item, ['itemId']);
+      if (po.isEmpty || myId.isEmpty) {
+        if (mounted) setState(() => _mapLoading = false);
+        return;
+      }
+      final md = await Api.get(
+          '/stock/movements?type=purchase_in&limit=5000&poNo=${Uri.encodeQueryComponent(po)}');
+      final items = <Map<String, dynamic>>[];
+      for (final e in asList(md)) {
+        if (e is Map) items.add(Map<String, dynamic>.from(e));
+      }
+      final typeOf = <String, String>{};
+      final pd = await Api.get('/products?limit=200');
+      for (final e in asList(pd)) {
+        if (e is Map) {
+          final m = Map<String, dynamic>.from(e);
+          typeOf[pick(m, ['id', 'productId'])] = pick(m, ['typeId']);
+        }
+      }
+      final td = await Api.get('/terminals?limit=5000');
+      final key = _itemPoKey(po);
+      final mine = <Map<String, dynamic>>[];
+      for (final e in asList(td)) {
+        if (e is Map) {
+          final m = Map<String, dynamic>.from(e);
+          if (_itemPoKey(pick(m, ['poNumber', 'poNo'])) == key) mine.add(m);
+        }
+      }
+      mine.sort((a, b) => num0(pick(a, ['terminalId']))
+          .compareTo(num0(pick(b, ['terminalId']))));
+      final pool = <String, List<Map<String, dynamic>>>{};
+      for (final t in mine) {
+        pool
+            .putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[])
+            .add(t);
+      }
+      items.sort((a, b) =>
+          num0(pick(a, ['itemId'])).compareTo(num0(pick(b, ['itemId']))));
+      final used = <String, int>{};
+      final out = <Map<String, String>>[];
+      for (final m in items) {
+        final q =
+            num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta'])).round();
+        final cnt = q < 1 ? 1 : q;
+        final ty = typeOf[pick(m, ['productId'])] ?? '';
+        final list = pool[ty] ?? const <Map<String, dynamic>>[];
+        for (var i = 0; i < cnt; i++) {
+          final k = used[ty] ?? 0;
+          used[ty] = k + 1;
+          if (pick(m, ['itemId']) == myId) {
+            if (k < list.length) {
+              final atm = pick(list[k], ['atmId']);
+              out.add({
+                'barcode': pick(list[k], ['barcode']),
+                'atm': atm.isEmpty ? 'Stock' : atm,
+              });
+            } else {
+              out.add({'barcode': '-', 'atm': '-'});
+            }
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _units = out;
+          _mapLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('[ITEM] mapping failed: $e');
+      if (mounted) setState(() => _mapLoading = false);
+    }
+  }
+
+  Widget _mapCard() {
+    final p = pal(context);
+    final inAtm = _units
+        .where((u) => (u['atm'] == 'Stock' || u['atm'] == '-') == false)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('ATM ທີ່ແມັບ ($inAtm / ${_units.length})',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          if (_mapLoading)
+            const LinearProgressIndicator()
+          else if (_units.isEmpty)
+            Text('-', style: TextStyle(color: p.mut))
+          else
+            for (final u in _units) _row(u['barcode'] ?? '-', u['atm'] ?? '-'),
+        ]),
+      ),
+    );
   }
 
   Widget _imageStrip() {
@@ -1472,6 +1579,7 @@ class _ItemPageState extends State<_ItemPage> {
                                   pick(m, ['userName', 'createdBy'])),
                             ]),
                       ),
+                      _mapCard(),
                     ]
                   : [
                       AppCard(
@@ -1496,7 +1604,9 @@ class _ItemPageState extends State<_ItemPage> {
         selectedIndex: _tab,
         onDestinationSelected: (i) {
           if (i == 3) {
-            openMapAtm(context, widget.item);
+            openMapAtm(context, widget.item).then((_) {
+              if (mounted) _loadMapping();
+            });
             return;
           }
           setState(() => _tab = i);
