@@ -1356,6 +1356,77 @@ class _ItemPage extends StatefulWidget {
 
 class _ItemPageState extends State<_ItemPage> {
   int _tab = 0;
+  List<String> _imgs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadImages();
+  }
+
+  Future<void> _loadImages() async {
+    final pid = pick(widget.item, ['productId']);
+    if (pid.isEmpty) return;
+    try {
+      final d = await Api.get('/products/${Uri.encodeComponent(pid)}');
+      if (d is Map) {
+        final urls = <String>[];
+        final list = d['images'];
+        if (list is List) {
+          for (final e in list) {
+            if (e is Map) {
+              final u = pick(
+                  Map<String, dynamic>.from(e), ['url', 'path', 'imageUrl']);
+              if (u.isNotEmpty) urls.add(productImageUrl(u));
+            }
+          }
+        }
+        if (urls.isEmpty) {
+          final u = pick(Map<String, dynamic>.from(d), ['imageUrl']);
+          if (u.isNotEmpty) urls.add(productImageUrl(u));
+        }
+        if (mounted) setState(() => _imgs = urls);
+      }
+    } catch (e) {
+      debugPrint('[ITEM] images failed: $e');
+    }
+  }
+
+  Widget _imageStrip() {
+    if (_imgs.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        height: 200,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _imgs.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, i) => GestureDetector(
+            onTap: () => showDialog(
+              context: context,
+              builder: (c) => Dialog(
+                child: InteractiveViewer(
+                  child: Image.network(_imgs[i], fit: BoxFit.contain),
+                ),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                _imgs[i],
+                height: 200,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(
+                    width: 200,
+                    child: Center(child: Icon(Icons.broken_image_outlined))),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _row(String k, String v) {
     final p = pal(context);
@@ -1384,6 +1455,7 @@ class _ItemPageState extends State<_ItemPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: _tab == 0
                   ? [
+                      _imageStrip(),
                       AppCard(
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
