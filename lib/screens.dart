@@ -1,3 +1,4 @@
+import 'po_report_page.dart';
 import 'report_atm_parts.dart';
 import 'transfer_home.dart';
 import 'services/biometric_service.dart';
@@ -1635,6 +1636,15 @@ class ReportsScreen extends StatelessWidget {
               'Spare part price report',
               ['Branch', 'Date range', 'By part'],
               const PriceReportPage()),
+          const SizedBox(height: 12),
+          _card(
+              context,
+              Icons.receipt_long_outlined,
+              Colors.indigo,
+              '6 · ລາຍງານອາໄຫຼ່',
+              'Spare part report by PO',
+              ['By PO', 'Brand', 'Terminal'],
+              const PoReportPage()),
         ],
       ),
     );

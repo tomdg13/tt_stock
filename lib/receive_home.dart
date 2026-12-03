@@ -298,15 +298,19 @@ class _PoPage extends StatefulWidget {
   final _PoGroup group;
   final Future<bool?> Function(Map<String, dynamic>) onItem;
   final String? highlightProductId;
+  final int startMode;
   const _PoPage(
-      {required this.group, required this.onItem, this.highlightProductId});
+      {required this.group,
+      required this.onItem,
+      this.highlightProductId,
+      this.startMode = 0});
   @override
   State<_PoPage> createState() => _PoPageState();
 }
 
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
-  int _viewMode = 0;
+  late int _viewMode = widget.startMode;
   List<Map<String, dynamic>> _terms = [];
   Map<String, List<String>> _barcodesById = {};
   Map<String, String> _imgById = {};
@@ -3062,7 +3066,8 @@ class _AddLinesPageState extends State<_AddLinesPage> {
 }
 
 /// Opens the PO page (items / PO info / documents / Excel / Upload) for one PO number.
-Future<void> openPoByNo(BuildContext context, String poNo) async {
+Future<void> openPoByNo(BuildContext context, String poNo,
+    {int startMode = 0}) async {
   if (poNo.isEmpty) return;
   final nav = Navigator.of(context);
   final msg = ScaffoldMessenger.of(context);
@@ -3104,6 +3109,7 @@ Future<void> openPoByNo(BuildContext context, String poNo) async {
     await nav.push(MaterialPageRoute(
       builder: (_) => _PoPage(
         group: g,
+        startMode: startMode,
         onItem: (m) => nav.push<bool>(
             MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
       ),
