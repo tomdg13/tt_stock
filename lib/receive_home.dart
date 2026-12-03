@@ -1,3 +1,4 @@
+import 'po_map_atm.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
@@ -1421,7 +1422,13 @@ class _ItemPageState extends State<_ItemPage> {
             ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          if (i == 3) {
+            openMapAtm(context, widget.item);
+            return;
+          }
+          setState(() => _tab = i);
+        },
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.info_outline), label: 'ລາຍລະອຽດ'),
@@ -1429,6 +1436,8 @@ class _ItemPageState extends State<_ItemPage> {
               icon: Icon(Icons.receipt_long_outlined), label: 'ໃບແຈ້ງໜີ້'),
           NavigationDestination(
               icon: Icon(Icons.edit_outlined), label: 'ແກ້ໄຂ'),
+          NavigationDestination(
+              icon: Icon(Icons.atm_outlined), label: 'ແມັບ ATM'),
         ],
       ),
     );

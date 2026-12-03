@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as imglib;
 import 'api.dart';
 import 'po_excel.dart';
+import 'price_report_export.dart' show shareUnitsPdf;
 import 'product_images.dart' show productImageUrl;
 import 'theme.dart';
 import 'widgets.dart';
@@ -447,6 +448,37 @@ class _PoItemsPageState extends State<_PoItemsPage> {
     }
   }
 
+  Future<void> _exportPdf() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final shown = [
+        for (final u in _units)
+          if (_match(u)) u
+      ];
+      final label = widget.pos.length == 1
+          ? widget.pos.first.po
+          : '${widget.pos.length}PO';
+      final names = widget.pos.map((r) => r.po).join(', ');
+      await shareUnitsPdf(
+        title: 'ລາຍງານອາໄຫຼ່',
+        subtitle: 'PO: $names · ${shown.length} units',
+        fileLabel: label.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'),
+        rows: [
+          for (final u in shown)
+            [u.brand, u.model, u.full, u.part, u.atm, u.terminal, u.serial, u.po]
+        ],
+        imgUrls: [for (final u in shown) u.imgUrl],
+      );
+    } catch (e) {
+      debugPrint('[PO6] pdf failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text('PDF ບໍ່ສຳເລັດ: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = pal(context);
@@ -499,17 +531,19 @@ class _PoItemsPageState extends State<_PoItemsPage> {
                 ? widget.pos.first.po
                 : '${widget.pos.length} PO',
             style: const TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          IconButton(
-            tooltip: 'Excel',
-            onPressed: _busy ? null : _export,
-            icon: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.download_outlined),
-          ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        indicatorColor: Colors.transparent,
+        onDestinationSelected: (i) {
+          if (i == 0) _export();
+          if (i == 1) _exportPdf();
+        },
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.table_view_outlined), label: 'Excel'),
+          NavigationDestination(
+              icon: Icon(Icons.picture_as_pdf_outlined), label: 'PDF'),
         ],
       ),
       body: FutureBuilder<List<_Unit>>(
@@ -528,6 +562,7 @@ class _PoItemsPageState extends State<_PoItemsPage> {
               if (_match(u)) u
           ];
           return Column(children: [
+            if (_busy) const LinearProgressIndicator(),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: TextField(

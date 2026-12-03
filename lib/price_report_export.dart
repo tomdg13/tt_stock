@@ -1418,3 +1418,124 @@ Future<Uint8List> buildWithdrawalSticker(Map<String, dynamic> w,
   ));
   return doc.save();
 }
+
+/// PDF of the per-unit PO report: Brand, Model, Full part, Part, ATM, Terminal, Serial / Barcode, PO.
+Future<void> shareUnitsPdf({
+  required String title,
+  required String subtitle,
+  required String fileLabel,
+  required List<List<String>> rows,
+  required List<String> imgUrls,
+}) async {
+  final thumbs = await _loadThumbs(<String>{
+    for (final u in imgUrls)
+      if (u.isNotEmpty) u
+  });
+  final fBase = await PdfGoogleFonts.notoSansRegular();
+  final fBold = await PdfGoogleFonts.notoSansBold();
+  final doc =
+      pw.Document(theme: pw.ThemeData.withFont(base: fBase, bold: fBold));
+
+  final all = <String>{title, subtitle};
+  for (final r in rows) {
+    all.addAll(r);
+  }
+  await _prepLao(all);
+  await _renderLao(title, 14, true);
+
+  const heads = [
+    'No',
+    'Image',
+    'Brand',
+    'Model',
+    'Full part',
+    'Part',
+    'Amount',
+    'ATM',
+    'Terminal',
+    'Serial / Barcode',
+    'PO'
+  ];
+  pw.Widget cell(String t) =>
+      pw.Padding(padding: const pw.EdgeInsets.all(3), child: _txt(t));
+
+  final widths = <int, pw.TableColumnWidth>{
+    0: const pw.FixedColumnWidth(22),
+    1: const pw.FixedColumnWidth(32),
+    2: const pw.FlexColumnWidth(1.1),
+    3: const pw.FlexColumnWidth(1.9),
+    4: const pw.FlexColumnWidth(2.6),
+    5: const pw.FlexColumnWidth(1.6),
+    6: const pw.FixedColumnWidth(30),
+    7: const pw.FlexColumnWidth(1.3),
+    8: const pw.FlexColumnWidth(1.9),
+    9: const pw.FlexColumnWidth(3.0),
+    10: const pw.FlexColumnWidth(1.2),
+  };
+
+  final body = <pw.TableRow>[
+    pw.TableRow(
+      repeat: true,
+      decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+      children: [
+        for (final h in heads)
+          pw.Padding(
+              padding: const pw.EdgeInsets.all(3),
+              child: pw.Text(h,
+                  style: pw.TextStyle(
+                      fontSize: 8, fontWeight: pw.FontWeight.bold))),
+      ],
+    ),
+  ];
+  for (var i = 0; i < rows.length; i++) {
+    final r = rows[i];
+    final th = thumbs[imgUrls[i]];
+    body.add(pw.TableRow(children: [
+      cell('${i + 1}'),
+      pw.Padding(
+          padding: const pw.EdgeInsets.all(2),
+          child: th == null
+              ? pw.SizedBox(width: 26, height: 26)
+              : pw.Image(pw.MemoryImage(th.bytes), width: 26, height: 26)),
+      cell(r[0]),
+      cell(r[1]),
+      cell(r[2]),
+      cell(r[3]),
+      cell('1'),
+      cell(r[4]),
+      cell(r[5]),
+      cell(r[6]),
+      cell(r[7]),
+    ]));
+  }
+
+  final lh = await loadLetterhead();
+  final pageW = PdfPageFormat.a4.width;
+  doc.addPage(pw.MultiPage(
+    maxPages: 400,
+    pageTheme: pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: pw.EdgeInsets.fromLTRB(
+          24, pageW * lh.headerRatio + 10, 24, pageW * lh.footerRatio + 8),
+      theme: pw.ThemeData.withFont(base: fBase, bold: fBold),
+      buildBackground: (ctx) => ldbPdfBackground(lh),
+    ),
+    build: (ctx) => [
+      _txt(title, size: 14, bold: true),
+      pw.SizedBox(height: 4),
+      _txt(subtitle, size: 9),
+      pw.SizedBox(height: 8),
+      pw.Table(
+        columnWidths: widths,
+        border: pw.TableBorder.all(color: PdfColors.grey500, width: 0.4),
+        defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+        children: body,
+      ),
+    ],
+  ));
+
+  final bytes = await doc.save();
+  debugPrint('[PDF] units pdf bytes=${bytes.length}');
+  await Printing.sharePdf(
+      bytes: bytes, filename: 'PO_${fileLabel}_units_${_stamp()}.pdf');
+}
