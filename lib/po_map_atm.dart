@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
@@ -6,7 +7,7 @@ import 'widgets.dart';
 String _normPo(String v) =>
     v.trim().toUpperCase().replaceFirst(RegExp(r'^PO0+'), 'PO');
 
-/// Map one PO item to an ATM: pick a Stock terminal of this PO, pick the ATM, set it In Use.
+/// Map one PO item to an ATM: create a new terminal barcode for the item, then set it In Use in the chosen ATM.
 Future<bool?> openMapAtm(BuildContext context, Map<String, dynamic> item) {
   return Navigator.push<bool>(
       context, MaterialPageRoute(builder: (_) => _MapAtmPage(item: item)));
@@ -20,11 +21,14 @@ class _MapAtmPage extends StatefulWidget {
 }
 
 class _MapAtmPageState extends State<_MapAtmPage> {
-  List<Map<String, dynamic>> _terms = [];
   List<Map<String, dynamic>> _atms = [];
-  String _selBarcode = '';
+  String _typeId = '';
+  String _typeCode = '';
+  String _modelId = '';
+  String _barcode = '';
   String _selAtm = '';
   String _q = '';
+  int _sameStock = 0;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -35,32 +39,60 @@ class _MapAtmPageState extends State<_MapAtmPage> {
     _load();
   }
 
+  String _gen() {
+    final r = Random.secure();
+    final b = StringBuffer();
+    for (var i = 0; i < 8; i++) {
+      b.write(r.nextInt(10));
+    }
+    return '$_typeCode-${b.toString()}';
+  }
+
   Future<void> _load() async {
     try {
-      final po = _normPo(pick(widget.item, ['poNo']));
       final pid = pick(widget.item, ['productId']);
+      final po = _normPo(pick(widget.item, ['poNo']));
       var typeId = '';
+      var typeCode = '';
+      var modelId = '';
       if (pid.isNotEmpty) {
-        try {
-          final pd = await Api.get('/products/${Uri.encodeComponent(pid)}');
-          if (pd is Map) {
-            typeId = pick(Map<String, dynamic>.from(pd), ['typeId']);
-          }
-        } catch (_) {}
-      }
-      final td = await Api.get('/terminals?limit=5000');
-      final terms = <Map<String, dynamic>>[];
-      for (final e in asList(td)) {
-        if (e is Map) {
-          final m = Map<String, dynamic>.from(e);
-          final samePo = _normPo(pick(m, ['poNumber', 'poNo'])) == po;
-          final inStock = pick(m, ['atmId']).isEmpty;
-          final sameType = typeId.isEmpty || pick(m, ['typeId']) == typeId;
-          if (samePo && inStock && sameType) terms.add(m);
+        final pd = await Api.get('/products/${Uri.encodeComponent(pid)}');
+        if (pd is Map) {
+          final m = Map<String, dynamic>.from(pd);
+          typeId = pick(m, ['typeId']);
+          typeCode = pick(m, ['typeCode']).toUpperCase();
+          final ids = m['modelIds'];
+          if (ids is List && ids.length == 1) modelId = '${ids.first}';
         }
       }
-      terms.sort((a, b) =>
-          pick(a, ['barcode']).compareTo(pick(b, ['barcode'])));
+      if (typeId.isNotEmpty && typeCode.isEmpty) {
+        final td = await Api.get('/terminal-types');
+        for (final e in asList(td)) {
+          if (e is Map) {
+            final tm = Map<String, dynamic>.from(e);
+            if (pick(tm, ['typeId', 'id']) == typeId) {
+              typeCode = pick(tm, ['code']).toUpperCase();
+            }
+          }
+        }
+      }
+      if (typeId.isEmpty || typeCode.isEmpty) {
+        throw Exception('ບໍ່ພົບປະເພດ (type) ຂອງ product');
+      }
+      var same = 0;
+      try {
+        final td = await Api.get('/terminals?limit=5000');
+        for (final e in asList(td)) {
+          if (e is Map) {
+            final m = Map<String, dynamic>.from(e);
+            if (_normPo(pick(m, ['poNumber', 'poNo'])) == po &&
+                pick(m, ['atmId']).isEmpty &&
+                pick(m, ['typeId']) == typeId) {
+              same++;
+            }
+          }
+        }
+      } catch (_) {}
       final ad = await Api.get('/atms?limit=500');
       final atms = <Map<String, dynamic>>[];
       for (final e in asList(ad)) {
@@ -74,8 +106,12 @@ class _MapAtmPageState extends State<_MapAtmPage> {
       atms.sort((a, b) => pick(a, ['atmId']).compareTo(pick(b, ['atmId'])));
       if (mounted) {
         setState(() {
-          _terms = terms;
+          _typeId = typeId;
+          _typeCode = typeCode;
+          _modelId = modelId;
+          _sameStock = same;
           _atms = atms;
+          _barcode = _gen();
           _loading = false;
         });
       }
@@ -90,13 +126,13 @@ class _MapAtmPageState extends State<_MapAtmPage> {
   }
 
   Future<void> _save() async {
-    if (_selBarcode.isEmpty || _selAtm.isEmpty) return;
+    if (_selAtm.isEmpty || _barcode.isEmpty) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('ຢືນຢັນ'),
         content: Text(
-            'Terminal $_selBarcode ຈະຖືກຕັ້ງເປັນ In Use ໃນ ATM $_selAtm\\n\\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
+            'ສ້າງ Terminal ໃໝ່ $_barcode (PO ${pick(widget.item, ['poNo'])}) ແລ້ວຕັ້ງເປັນ In Use ໃນ ATM $_selAtm\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -112,16 +148,50 @@ class _MapAtmPageState extends State<_MapAtmPage> {
         _busy = true;
         _error = null;
       });
+      final po = pick(widget.item, ['poNo']);
+      var bc = _barcode;
+      var created = false;
+      Object? lastErr;
       try {
-        await Api.post('/activities', {
-          'barcode': _selBarcode,
-          'status': 'In Use',
-          'atmId': _selAtm,
-          'remark': 'PO ${pick(widget.item, ['poNo'])}',
-        });
+        for (var i = 0; i < 5 && created == false; i++) {
+          try {
+            await Api.post('/terminals', {
+              'barcode': bc,
+              'typeId': _typeId,
+              if (_modelId.isNotEmpty) 'modelId': _modelId,
+              'poNumber': po,
+              'remark': 'PO $po',
+            });
+            created = true;
+          } catch (e) {
+            lastErr = e;
+            if ('$e'.toLowerCase().contains('exists')) {
+              bc = _gen();
+            } else {
+              break;
+            }
+          }
+        }
+        if (created == false) {
+          throw lastErr ?? Exception('ສ້າງ Terminal ບໍ່ສຳເລັດ');
+        }
+        try {
+          await Api.post('/activities', {
+            'barcode': bc,
+            'status': 'In Use',
+            'atmId': _selAtm,
+            'remark': 'PO $po',
+          });
+        } catch (e) {
+          if (mounted) {
+            setState(() => _error =
+                'ສ້າງ Terminal $bc ແລ້ວ ແຕ່ຕັ້ງ In Use ບໍ່ສຳເລັດ: $e');
+          }
+          return;
+        }
         if (mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('ບັນທຶກແລ້ວ')));
+              .showSnackBar(SnackBar(content: Text('ບັນທຶກແລ້ວ · $bc')));
           Navigator.pop(context, true);
         }
       } catch (e) {
@@ -152,9 +222,8 @@ class _MapAtmPageState extends State<_MapAtmPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: FilledButton(
-            onPressed: (_busy || _selBarcode.isEmpty || _selAtm.isEmpty)
-                ? null
-                : _save,
+            onPressed:
+                (_busy || _selAtm.isEmpty || _barcode.isEmpty) ? null : _save,
             child: Text(_busy ? '...' : 'ບັນທຶກ'),
           ),
         ),
@@ -181,25 +250,31 @@ class _MapAtmPageState extends State<_MapAtmPage> {
                     child: Text(_error ?? '', style: TextStyle(color: p.bad)),
                   ),
                 const SizedBox(height: 16),
-                Text('1. Terminal (${_terms.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                if (_terms.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('ບໍ່ມີ Terminal ທີ່ຍັງເປັນ Stock ໃນ PO ນີ້',
-                        style: TextStyle(color: p.mut)),
+                const Text('1. Terminal ໃໝ່',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.qr_code_2),
+                    title: Text(_barcode,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16)),
+                    subtitle: Text('ປະເພດ $_typeCode'),
+                    trailing: IconButton(
+                      tooltip: 'ສ້າງໃໝ່',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _barcode = _gen()),
+                    ),
                   ),
-                for (final t in _terms)
-                  ListTile(
-                    dense: true,
-                    selected: pick(t, ['barcode']) == _selBarcode,
-                    leading: Icon(pick(t, ['barcode']) == _selBarcode
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked),
-                    title: Text(pick(t, ['barcode'])),
-                    subtitle: Text(pick(t, ['serial'])),
-                    onTap: () =>
-                        setState(() => _selBarcode = pick(t, ['barcode'])),
+                ),
+                if (_sameStock > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                        'ເຕືອນ: PO ນີ້ມີ Terminal ປະເພດດຽວກັນທີ່ຍັງເປັນ Stock ຢູ່ແລ້ວ $_sameStock ໜ່ວຍ. ການສ້າງໃໝ່ຈະເພີ່ມຈຳນວນ Terminal ຂອງ PO.',
+                        style: TextStyle(
+                            color: Colors.orange.shade800, fontSize: 13)),
                   ),
                 const SizedBox(height: 16),
                 const Text('2. ATM',
