@@ -68,11 +68,9 @@ class _MapAtmPageState extends State<_MapAtmPage> {
       if (typeId.isNotEmpty && typeCode.isEmpty) {
         final td = await Api.get('/terminal-types');
         for (final e in asList(td)) {
-          if (e is Map) {
-            final tm = Map<String, dynamic>.from(e);
-            if (pick(tm, ['typeId', 'id']) == typeId) {
-              typeCode = pick(tm, ['code']).toUpperCase();
-            }
+          final tm = Map<String, dynamic>.from(e);
+          if (pick(tm, ['typeId', 'id']) == typeId) {
+            typeCode = pick(tm, ['code']).toUpperCase();
           }
         }
       }
@@ -83,24 +81,20 @@ class _MapAtmPageState extends State<_MapAtmPage> {
       try {
         final td = await Api.get('/terminals?limit=5000');
         for (final e in asList(td)) {
-          if (e is Map) {
-            final m = Map<String, dynamic>.from(e);
-            if (_normPo(pick(m, ['poNumber', 'poNo'])) == po &&
-                pick(m, ['atmId']).isEmpty &&
-                pick(m, ['typeId']) == typeId) {
-              same++;
-            }
+          final m = Map<String, dynamic>.from(e);
+          if (_normPo(pick(m, ['poNumber', 'poNo'])) == po &&
+              pick(m, ['atmId']).isEmpty &&
+              pick(m, ['typeId']) == typeId) {
+            same++;
           }
         }
       } catch (_) {}
       final ad = await Api.get('/atms?limit=500');
       final atms = <Map<String, dynamic>>[];
       for (final e in asList(ad)) {
-        if (e is Map) {
-          final m = Map<String, dynamic>.from(e);
-          if (pick(m, ['atmStatus', 'status']).toLowerCase() == 'active') {
-            atms.add(m);
-          }
+        final m = Map<String, dynamic>.from(e);
+        if (pick(m, ['atmStatus', 'status']).toLowerCase() == 'active') {
+          atms.add(m);
         }
       }
       atms.sort((a, b) => pick(a, ['atmId']).compareTo(pick(b, ['atmId'])));

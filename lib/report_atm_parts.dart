@@ -21,9 +21,9 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
   Set<String> _selPos = <String>{};
   String _ptype = '';
   String _cur = 'USD';
-  Map<String, String> _ptById = {};
-  Map<String, List<String>> _pinfo = {};
-  Map<String, List<String>> _pfull = {};
+  final Map<String, String> _ptById = {};
+  final Map<String, List<String>> _pinfo = {};
+  final Map<String, List<String>> _pfull = {};
   Map<String, List<String>> _tinfo = {};
   List<String> _poOpts = [];
   List<dynamic> _pos = [];

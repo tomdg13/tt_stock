@@ -1315,7 +1315,7 @@ Future<Uint8List> buildWithdrawalSticker(Map<String, dynamic> w,
   final items = all.length > 4 ? all.sublist(0, 4) : all;
   final more = all.length - items.length;
 
-  final fmt = PdfPageFormat(100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm);
+  const fmt = PdfPageFormat(100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm);
   const margin = 12.0;
   final cw = fmt.width - margin * 2;
   final iw = cw - 12;
@@ -1376,7 +1376,7 @@ Future<Uint8List> buildWithdrawalSticker(Map<String, dynamic> w,
             child: _wdBlock('${i['productName'] ?? ''}', 9, false, cw - 40)),
         pw.SizedBox(width: 6),
         pw.Text('x${i['qty'] ?? ''}',
-            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+            style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
       ]),
     ));
   }
@@ -1395,7 +1395,7 @@ Future<Uint8List> buildWithdrawalSticker(Map<String, dynamic> w,
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(no,
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                         fontSize: 18, fontWeight: pw.FontWeight.bold)),
                 pw.Text(date, style: const pw.TextStyle(fontSize: 9)),
               ]),
@@ -1482,7 +1482,7 @@ Future<void> shareUnitsPdf({
           pw.Padding(
               padding: const pw.EdgeInsets.all(3),
               child: pw.Text(h,
-                  style: pw.TextStyle(
+                  style: const pw.TextStyle(
                       fontSize: 8, fontWeight: pw.FontWeight.bold))),
       ],
     ),

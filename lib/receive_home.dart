@@ -902,7 +902,7 @@ class _PoPageState extends State<_PoPage> {
       final list = asList(d);
       final res = <Map<String, dynamic>>[];
       for (final e in list) {
-        if (e is Map) res.add(Map<String, dynamic>.from(e));
+        res.add(Map<String, dynamic>.from(e));
       }
       if (mounted) setState(() => _terms = res);
     } catch (e) {
@@ -1412,24 +1412,20 @@ class _ItemPageState extends State<_ItemPage> {
           '/stock/movements?type=purchase_in&limit=5000&poNo=${Uri.encodeQueryComponent(po)}');
       final items = <Map<String, dynamic>>[];
       for (final e in asList(md)) {
-        if (e is Map) items.add(Map<String, dynamic>.from(e));
+        items.add(Map<String, dynamic>.from(e));
       }
       final typeOf = <String, String>{};
       final pd = await Api.get('/products?limit=200');
       for (final e in asList(pd)) {
-        if (e is Map) {
-          final m = Map<String, dynamic>.from(e);
-          typeOf[pick(m, ['id', 'productId'])] = pick(m, ['typeId']);
-        }
+        final m = Map<String, dynamic>.from(e);
+        typeOf[pick(m, ['id', 'productId'])] = pick(m, ['typeId']);
       }
       final td = await Api.get('/terminals?limit=5000');
       final key = _itemPoKey(po);
       final mine = <Map<String, dynamic>>[];
       for (final e in asList(td)) {
-        if (e is Map) {
-          final m = Map<String, dynamic>.from(e);
-          if (_itemPoKey(pick(m, ['poNumber', 'poNo'])) == key) mine.add(m);
-        }
+        final m = Map<String, dynamic>.from(e);
+        if (_itemPoKey(pick(m, ['poNumber', 'poNo'])) == key) mine.add(m);
       }
       mine.sort(_cmpTid);
       final pool = <String, List<Map<String, dynamic>>>{};

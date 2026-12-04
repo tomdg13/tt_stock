@@ -63,24 +63,22 @@ class _PoReportPageState extends State<PoReportPage> {
     final d = await Api.get('/stock/movements?type=purchase_in&limit=5000');
     final map = <String, _PoRow>{};
     for (final e in asList(d)) {
-      if (e is Map) {
-        final m = Map<String, dynamic>.from(e);
-        final po = pick(m, ['poNo']);
-        if (po.isEmpty) continue;
-        final r = map.putIfAbsent(po, () => _PoRow(po));
-        final q = _num(pick(m, ['qtyChange', 'qty']));
-        final a = pick(m, ['amount']);
-        r.items.add(m);
-        r.lines++;
-        r.qty += q;
-        r.amount += a.isNotEmpty ? _num(a) : q * _num(pick(m, ['unitCost']));
-        if (r.branch.isEmpty) r.branch = pick(m, ['branchName', 'branchId']);
-        if (r.currency.isEmpty) r.currency = pick(m, ['currency']);
-        final day =
-            pick(m, ['receiptDate', 'createdAt', 'movementDate', 'date']);
-        final dd = day.length >= 10 ? day.substring(0, 10) : day;
-        if (dd.compareTo(r.date) > 0) r.date = dd;
-      }
+      final m = Map<String, dynamic>.from(e);
+      final po = pick(m, ['poNo']);
+      if (po.isEmpty) continue;
+      final r = map.putIfAbsent(po, () => _PoRow(po));
+      final q = _num(pick(m, ['qtyChange', 'qty']));
+      final a = pick(m, ['amount']);
+      r.items.add(m);
+      r.lines++;
+      r.qty += q;
+      r.amount += a.isNotEmpty ? _num(a) : q * _num(pick(m, ['unitCost']));
+      if (r.branch.isEmpty) r.branch = pick(m, ['branchName', 'branchId']);
+      if (r.currency.isEmpty) r.currency = pick(m, ['currency']);
+      final day =
+          pick(m, ['receiptDate', 'createdAt', 'movementDate', 'date']);
+      final dd = day.length >= 10 ? day.substring(0, 10) : day;
+      if (dd.compareTo(r.date) > 0) r.date = dd;
     }
     final out = map.values.toList();
     out.sort((a, b) => b.date.compareTo(a.date));
@@ -249,7 +247,7 @@ class _PoItemsPage extends StatefulWidget {
 }
 
 class _PoItemsPageState extends State<_PoItemsPage> {
-  late Future<List<_Unit>> _f = _build();
+  late final Future<List<_Unit>> _f = _build();
   List<_Unit> _units = [];
   String _q = '';
   bool _busy = false;
@@ -258,28 +256,26 @@ class _PoItemsPageState extends State<_PoItemsPage> {
     final prod = <String, Map<String, String>>{};
     final pd = await Api.get('/products?limit=200');
     for (final e in asList(pd)) {
-      if (e is Map) {
-        final m = Map<String, dynamic>.from(e);
-        final id = pick(m, ['id', 'productId']);
-        if (id.isEmpty) continue;
-        prod[id] = {
-          'name': pick(m, ['name', 'productName']),
-          'type': pick(m, ['partType']).toUpperCase(),
-          'parent': pick(m, ['parentProductId']),
-          'brand': pick(m, ['brandName']),
-          'typeId': pick(m, ['typeId']),
-          'img': pick(m, ['imageUrl', 'image', 'photo']),
-          'model': m['modelNames'] is List
-              ? (m['modelNames'] as List).map((x) => '$x').join('/')
-              : '',
-        };
-      }
+      final m = Map<String, dynamic>.from(e);
+      final id = pick(m, ['id', 'productId']);
+      if (id.isEmpty) continue;
+      prod[id] = {
+        'name': pick(m, ['name', 'productName']),
+        'type': pick(m, ['partType']).toUpperCase(),
+        'parent': pick(m, ['parentProductId']),
+        'brand': pick(m, ['brandName']),
+        'typeId': pick(m, ['typeId']),
+        'img': pick(m, ['imageUrl', 'image', 'photo']),
+        'model': m['modelNames'] is List
+            ? (m['modelNames'] as List).map((x) => '$x').join('/')
+            : '',
+      };
     }
     final terms = <Map<String, dynamic>>[];
     try {
       final td = await Api.get('/terminals?limit=5000');
       for (final e in asList(td)) {
-        if (e is Map) terms.add(Map<String, dynamic>.from(e));
+        terms.add(Map<String, dynamic>.from(e));
       }
     } catch (e) {
       debugPrint('[PO6] terminals failed: $e');

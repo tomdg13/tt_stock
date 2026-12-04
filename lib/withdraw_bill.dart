@@ -560,7 +560,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
       await Printing.layoutPdf(
           onLayout: (_) async => bytes,
           name: '$_name-sticker',
-          format: PdfPageFormat(100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
+          format: const PdfPageFormat(100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
     } catch (e) {
       debugPrint('[WD] sticker failed: $e');
       if (mounted) {

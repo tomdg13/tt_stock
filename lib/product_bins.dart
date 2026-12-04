@@ -102,7 +102,7 @@ class _ProductBinsEditorState extends State<ProductBinsEditor> {
             Expanded(
               flex: 3,
               child: DropdownButtonFormField<String>(
-                value: _opts.containsKey(r.binId) ? r.binId : null,
+                initialValue: _opts.containsKey(r.binId) ? r.binId : null,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'ບ່ອນເກັບ'),
                 items: [

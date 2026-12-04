@@ -994,8 +994,8 @@ class _RepairRequestFormPageState extends State<RepairRequestFormPage> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text('      $_closeText'),
-              Text('      $_respectText', textAlign: TextAlign.right),
+              const Text('      $_closeText'),
+              const Text('      $_respectText', textAlign: TextAlign.right),
               const SizedBox(height: 28),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
@@ -1004,8 +1004,8 @@ class _RepairRequestFormPageState extends State<RepairRequestFormPage> {
                       textAlign: TextAlign.center, style: bold),
                   const SizedBox(height: 110),
                 ])),
-                Expanded(
-                    child: Column(children: const [
+                const Expanded(
+                    child: Column(children: [
                   Text('ຜູ້ສະເໜີ', style: bold),
                   SizedBox(height: 110),
                 ])),

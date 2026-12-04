@@ -588,7 +588,7 @@ class _AuditPageState extends State<AuditPage> {
         builder: (d) => AlertDialog(
           title: const Text('ເພີ່ມເຂົ້າການນັບ?'),
           content: Text(
-              '${head}ອາໄຫຼ່ນີ້ຍັງບໍ່ຢູ່ໃນການນັບ. ເພີ່ມເຂົ້າການນັບແລ້ວໃສ່ຈຳນວນ?'),
+              '$headອາໄຫຼ່ນີ້ຍັງບໍ່ຢູ່ໃນການນັບ. ເພີ່ມເຂົ້າການນັບແລ້ວໃສ່ຈຳນວນ?'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(d, false),
