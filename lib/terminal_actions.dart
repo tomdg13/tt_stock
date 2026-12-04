@@ -190,21 +190,29 @@ Future<void> printTerminalBarcode(
 /// Other devices: normal print dialog.
 Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
     {required String name, required bpdf.PdfPageFormat format}) async {
-  if (await _isP10()) {
+  final p10 = await _isP10();
+  debugPrint('[PRINT] printPdfSmart name=$name bytes=${bytes.length} '
+      'fmt=${format.width.toStringAsFixed(0)}x${format.height.toStringAsFixed(0)} isP10=$p10');
+  if (p10) {
     try {
       // 58mm paper = 384 dots; 384 / (format width in inches) = dpi
       final dpi = 384 / (format.width / 72);
+      debugPrint('[PRINT] raster dpi=${dpi.toStringAsFixed(1)}');
       await for (final page in bp.Printing.raster(bytes, dpi: dpi)) {
         final png = await page.toPng();
+        debugPrint('[PRINT] png ${page.width}x${page.height} bytes=${png.length}');
         final r = await _p10.invokeMethod<String>('printImage', {'png': png});
+        debugPrint('[PRINT] P10 result=$r');
         if (r != 'ok' && context.mounted) toastMsg(context, 'P10: $r');
         break;
       }
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[PRINT] ERROR $e\n$st');
       if (context.mounted) toastMsg(context, '$e');
     }
     return;
   }
+  debugPrint('[PRINT] using Printing.layoutPdf dialog');
   await bp.Printing.layoutPdf(
       onLayout: (_) async => bytes, name: name, format: format);
 }

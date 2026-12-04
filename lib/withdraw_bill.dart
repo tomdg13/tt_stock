@@ -560,6 +560,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
         if (mounted) setState(() => _d = d);
       }
       final bytes = await buildWithdrawalSticker(d, back: back);
+      debugPrint('[WD] sticker built bytes=${bytes.length}, calling printPdfSmart');
       await Printing.layoutPdf(
           onLayout: (_) async => bytes,
           name: '$_name-sticker',
