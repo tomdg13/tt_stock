@@ -225,6 +225,7 @@ class _ProductImagesEditorState extends State<ProductImagesEditor> {
               ? <String, String>{}
               : {'Authorization': 'Bearer ${Api.token}'});
       if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
+      if (!mounted) return;
       final b = await editProductImage(context, res.bodyBytes);
       if (b == null || !mounted) return;
       await uploadProductImages(pid, [

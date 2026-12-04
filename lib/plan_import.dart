@@ -172,17 +172,19 @@ class _PlanImportPageState extends State<PlanImportPage> {
     String? err;
     if (_brandId == null) {
       err = 'ເລືອກ BRAND';
-    } else if (_branchId == null)
+    } else if (_branchId == null) {
       err = 'ເລືອກສາຂາປາຍທາງ';
-    else if (_currency == null)
+    } else if (_currency == null) {
       err = 'ເລືອກສະກຸນເງິນ';
-    else if (_po.text.trim().isEmpty)
+    } else if (_po.text.trim().isEmpty) {
       err = 'ໃສ່ເລກ PO';
-    else if (_vendorId == '__new__' && _newVendor.text.trim().isEmpty)
+    } else if (_vendorId == '__new__' && _newVendor.text.trim().isEmpty) {
       err = 'ໃສ່ຊື່ Vendor';
-    else if (sel.isEmpty)
+    } else if (sel.isEmpty) {
       err = 'ບໍ່ມີລາຍການທີ່ເລືອກ';
-    else if (sel.any((l) => _d(l.qty.text) <= 0)) err = 'ຈຳນວນຕ້ອງຫຼາຍກວ່າ 0';
+    } else if (sel.any((l) => _d(l.qty.text) <= 0)) {
+      err = 'ຈຳນວນຕ້ອງຫຼາຍກວ່າ 0';
+    }
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;

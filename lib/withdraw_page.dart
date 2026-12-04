@@ -221,6 +221,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
         }
       }
     } catch (e) {
+      debugPrint('withdraw_page: $e');
     }
   }
 
