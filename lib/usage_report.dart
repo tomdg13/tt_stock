@@ -172,43 +172,6 @@ class _UsageReportPageState extends State<UsageReportPage> {
   }
 
   /// Photo of the part label -> read the text -> pick the best matching product.
-  Future<void> _photoSearch(List<Map<String, dynamic>> all) async {
-    final shot = await ImagePicker()
-        .pickImage(source: ImageSource.camera, imageQuality: 90);
-    if (shot == null || !mounted) return;
-    _toast('ກຳລັງອ່ານຂໍ້ຄວາມຈາກຮູບ…');
-    var text = '';
-    final rec = TextRecognizer(script: TextRecognitionScript.latin);
-    try {
-      text = (await rec.processImage(InputImage.fromFilePath(shot.path))).text;
-    } catch (_) {
-    } finally {
-      await rec.close();
-    }
-    if (!mounted) return;
-    final re = RegExp(r'[A-Za-z0-9\-]{3,}');
-    final words =
-        re.allMatches(text.toUpperCase()).map((m) => m.group(0)!).toSet();
-    var best = '';
-    var bestScore = 0;
-    for (final r in all) {
-      final name = pick(r, ['productName']);
-      final score = re
-          .allMatches(name.toUpperCase())
-          .map((m) => m.group(0)!)
-          .where(words.contains)
-          .length;
-      if (score > bestScore) {
-        bestScore = score;
-        best = name;
-      }
-    }
-    if (best.isNotEmpty) {
-      _setQ(best);
-    } else {
-      _toast('ບໍ່ພົບຊື່ສິນຄ້າໃນຮູບ');
-    }
-  }
 
   late Future<List<Map<String, dynamic>>> _future;
   Map<String, String> _imgs = {};
