@@ -152,31 +152,26 @@ Future<void> printTerminalBarcode(
     final doc = bw.Document();
     doc.addPage(bw.Page(
       // 58mm paper = 384 dots
-      pageFormat: const bpdf.PdfPageFormat(48 * mm, 70 * mm, marginAll: 1 * mm),
+      pageFormat: const bpdf.PdfPageFormat(48 * mm, 38 * mm, marginAll: 1 * mm),
       build: (_) => bw.Column(
           crossAxisAlignment: bw.CrossAxisAlignment.stretch,
           children: [
-            bw.Center(
-                child: bw.Text('TT STOCK',
-                    style: bw.TextStyle(
-                        fontSize: 11, fontWeight: bw.FontWeight.bold))),
-            bw.SizedBox(height: 3),
             bw.Center(
                 child: bw.BarcodeWidget(
                     barcode: bwb.Barcode.code128(),
                     data: bc,
                     width: 46 * mm,
-                    height: 16 * mm,
+                    height: 11 * mm,
                     drawText: false)),
-            bw.SizedBox(height: 2),
+            bw.SizedBox(height: 1),
             bw.Center(
                 child: bw.Text(bc,
                     style: bw.TextStyle(
-                        fontSize: 11, fontWeight: bw.FontWeight.bold))),
-            bw.SizedBox(height: 3),
+                        fontSize: 9, fontWeight: bw.FontWeight.bold))),
+            bw.SizedBox(height: 1),
             for (final r in rows)
               bw.Text('${r.key}: ${r.value}',
-                  style: const bw.TextStyle(fontSize: 8)),
+                  style: const bw.TextStyle(fontSize: 7)),
           ]),
     ));
     final bytes = await doc.save();
