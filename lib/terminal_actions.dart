@@ -1,3 +1,7 @@
+import 'package:pdf/pdf.dart' as bpdf;
+import 'package:pdf/widgets.dart' as bw;
+import 'package:barcode/barcode.dart' as bwb;
+import 'package:printing/printing.dart' as bp;
 import 'terminal_history.dart';
 import 'main_shell.dart';
 // Terminal info page with "Fix" and "Change terminal" actions.
@@ -35,6 +39,50 @@ Future<void> openTerminalInfo(
             builder: (_) => TerminalInfoPage(terminal, onChanged: onChanged)));
 
 // ------------------------------------------------------------ info page
+// ---- print barcode label (50x30 mm, Code128) ----
+Future<void> printTerminalBarcode(
+    BuildContext context, Map<String, dynamic> m) async {
+  final bc = pick(m, ['barcode']);
+  if (bc.isEmpty) return;
+  final serial = pick(m, ['serial', 'serialNo', 'serialNumber']);
+  final po = pick(m, ['poNumber', 'poNo']);
+  try {
+    await bp.Printing.layoutPdf(
+      name: 'barcode-$bc',
+      format: const bpdf.PdfPageFormat(
+          50 * bpdf.PdfPageFormat.mm, 30 * bpdf.PdfPageFormat.mm,
+          marginAll: 2 * bpdf.PdfPageFormat.mm),
+      onLayout: (fmt) async {
+        final doc = bw.Document();
+        doc.addPage(bw.Page(
+          pageFormat: fmt,
+          build: (_) => bw.Column(
+              mainAxisAlignment: bw.MainAxisAlignment.center,
+              crossAxisAlignment: bw.CrossAxisAlignment.center,
+              children: [
+                bw.BarcodeWidget(
+                    barcode: bwb.Barcode.code128(),
+                    data: bc,
+                    width: 44 * bpdf.PdfPageFormat.mm,
+                    height: 12 * bpdf.PdfPageFormat.mm,
+                    drawText: false),
+                bw.SizedBox(height: 1),
+                bw.Text(bc,
+                    style: bw.TextStyle(
+                        fontSize: 9, fontWeight: bw.FontWeight.bold)),
+                if (serial.isNotEmpty || po.isNotEmpty)
+                  bw.Text([serial, po].where((e) => e.isNotEmpty).join(' | '),
+                      style: const bw.TextStyle(fontSize: 6)),
+              ]),
+        ));
+        return doc.save();
+      },
+    );
+  } catch (e) {
+    if (context.mounted) toastMsg(context, '$e');
+  }
+}
+
 class TerminalInfoPage extends StatefulWidget {
   final Map<String, dynamic> terminal;
   final VoidCallback? onChanged;
@@ -464,12 +512,8 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                     act(Icons.receipt_long_outlined, 'ໃບເບີກ',
                         () => _openBill(m)),
                   if (canManage)
-                    act(
-                        Icons.swap_horiz,
-                        'ປ່ຽນອຸປະກອນ',
-                        (_busy || inUse == false)
-                            ? null
-                            : () => _change(m)),
+                    act(Icons.swap_horiz, 'ປ່ຽນອຸປະກອນ',
+                        (_busy || inUse == false) ? null : () => _change(m)),
                   if (canManage)
                     act(
                         Icons.add_location_alt_outlined,
@@ -477,14 +521,15 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                         (_busy || atm.isNotEmpty || state.toLowerCase() == 'ma')
                             ? null
                             : () => _mapAtm(m)),
+                  act(Icons.print_outlined, 'ພິມ Barcode',
+                      () => printTerminalBarcode(context, m)),
                   act(
                       Icons.history,
                       'ປະຫວັດ',
                       () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (_) =>
-                                  HistoryPage(barcode: _barcode)))),
+                              builder: (_) => HistoryPage(barcode: _barcode)))),
                 ]),
               ),
             ),
@@ -1475,7 +1520,6 @@ List<Widget> _installsSection(BuildContext c, Map<String, dynamic> m) {
     ),
   ];
 }
-
 
 String _actTitle(List<Map<String, dynamic>> rows, int i) {
   final st = pick(rows[i], ['status']);
