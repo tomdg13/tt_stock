@@ -179,6 +179,31 @@ class _ProductImagesEditorState extends State<ProductImagesEditor> {
     if (mounted) setState(() {});
   }
 
+  Future<Uint8List?> _cropBytes(Uint8List bytes) async {
+    final dir = await Directory.systemTemp.createTemp('crop');
+    final f = File('${dir.path}/in.jpg');
+    await f.writeAsBytes(bytes);
+    final out = await ImageCropper().cropImage(
+      sourcePath: f.path,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      compressQuality: 85,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'ແກ້ໄຂຮູບ',
+          lockAspectRatio: false,
+          initAspectRatio: CropAspectRatioPreset.original,
+        ),
+        IOSUiSettings(title: 'ແກ້ໄຂຮູບ'),
+      ],
+    );
+    final r = out == null ? null : await out.readAsBytes();
+    try {
+      await dir.delete(recursive: true);
+    } catch (_) {}
+    return r;
+  }
+
   Future<void> _editPending(PendingImage x) async {
     final b = await editProductImage(context, x.bytes);
     if (b == null || !mounted) return;
