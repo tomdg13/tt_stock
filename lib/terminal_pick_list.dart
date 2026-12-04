@@ -82,6 +82,7 @@ class _TerminalPickListState extends State<TerminalPickList> {
       pick(m, ['serial'])
     ].where((e) => e.isNotEmpty).join(' · ');
     final tc = _tagColor(state);
+    final po = pick(m, ['poNo', 'poNumber', 'po_no', 'po']);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
       child: InkWell(
@@ -123,6 +124,15 @@ class _TerminalPickListState extends State<TerminalPickList> {
                         child: Text(sub,
                             style: TextStyle(color: p.mut, fontSize: 13)),
                       ),
+                    if (po.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('PO: $po',
+                            style: TextStyle(
+                                color: p.mut,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600)),
+                      ),
                     if (widget.onEdit != null || widget.onDelete != null)
                       Align(
                         alignment: Alignment.centerRight,
@@ -162,6 +172,7 @@ class _TerminalPickListState extends State<TerminalPickList> {
         pick(m, ['barcode']),
         pick(m, ['typeName']),
         pick(m, ['serial']),
+        pick(m, ['poNo', 'poNumber', 'po_no', 'po']),
         pick(m, ['state', 'status'])
       ].join(' ').toLowerCase().contains(q);
     }).toList();
