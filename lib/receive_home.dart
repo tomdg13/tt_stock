@@ -1,5 +1,4 @@
 import 'terminal_actions.dart' show openTerminalInfo;
-import 'po_map_atm.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
@@ -63,10 +62,10 @@ class _ReceiveHomeState extends State<ReceiveHome> {
     try {
       final d = await _recent;
       if (!mounted) return;
-      String dg(String v) => v.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      String dg(String v) =>
+          v.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
       final want = dg(widget.openPo ?? '');
-      final match =
-          _group(asList(d)).where((x) => dg(x.po) == want);
+      final match = _group(asList(d)).where((x) => dg(x.po) == want);
       if (match.isNotEmpty) {
         _openPo(match.first);
       } else {
@@ -95,7 +94,6 @@ class _ReceiveHomeState extends State<ReceiveHome> {
     setState(() => _adding = false);
     _reload();
   }
-
 
   String _day(Map<String, dynamic> m) {
     final d = pick(m, _dateKeys);
@@ -158,10 +156,14 @@ class _ReceiveHomeState extends State<ReceiveHome> {
         builder: (_) => _PoPage(
             group: g,
             onItem: _openDetail,
-            highlightProductId:
-                g.po.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '') == (widget.openPo ?? '').replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '')
-                    ? widget.highlightProductId
-                    : null),
+            highlightProductId: g.po
+                        .replaceAll(RegExp(r'[^0-9]'), '')
+                        .replaceFirst(RegExp(r'^0+'), '') ==
+                    (widget.openPo ?? '')
+                        .replaceAll(RegExp(r'[^0-9]'), '')
+                        .replaceFirst(RegExp(r'^0+'), '')
+                ? widget.highlightProductId
+                : null),
       ),
     ).then((r) async {
       _loadActual();
@@ -862,8 +864,7 @@ class _PoPageState extends State<_PoPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-              [g.branch, g.grn, g.date].where((e) => e.isNotEmpty).join(' · '),
+          Text([g.branch, g.grn, g.date].where((e) => e.isNotEmpty).join(' · '),
               style: TextStyle(color: p.mut, fontSize: 13)),
           const SizedBox(height: 2),
           Text('${g.items.length} ລາຍການ · ລວມ +${fmtNum(g.total)}',
@@ -873,8 +874,7 @@ class _PoPageState extends State<_PoPage> {
         ]),
       ),
       Expanded(
-          child: _itemTable(
-              _viewMode == 2 ? _expandUnits(g.items) : g.items)),
+          child: _itemTable(_viewMode == 2 ? _expandUnits(g.items) : g.items)),
     ]);
   }
 
@@ -921,7 +921,9 @@ class _PoPageState extends State<_PoPage> {
     terms.sort(_cmpTid);
     final pool = <String, List<Map<String, dynamic>>>{};
     for (final t in terms) {
-      pool.putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[]).add(t);
+      pool
+          .putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[])
+          .add(t);
     }
     final order = [...items];
     order.sort((a, b) =>
@@ -993,14 +995,13 @@ class _PoPageState extends State<_PoPage> {
         wDel +
         16;
 
-    Widget cell(double w, Widget child,
-        {Alignment al = Alignment.centerLeft}) {
+    Widget cell(double w, Widget child, {Alignment al = Alignment.centerLeft}) {
       return SizedBox(
         width: w,
         child: Align(
           alignment: al,
-          child: Padding(
-              padding: const EdgeInsets.only(right: 8), child: child),
+          child:
+              Padding(padding: const EdgeInsets.only(right: 8), child: child),
         ),
       );
     }
@@ -1081,20 +1082,29 @@ class _PoPageState extends State<_PoPage> {
             cell(wImg, _thumb(m, name)),
             cell(
                 wBrand,
-                Text((pinfo['brand'] ?? '').isEmpty ? '-' : (pinfo['brand'] ?? ''),
-                    maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Text(
+                    (pinfo['brand'] ?? '').isEmpty
+                        ? '-'
+                        : (pinfo['brand'] ?? ''),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis)),
             cell(
                 wModel,
-                Text((pinfo['model'] ?? '').isEmpty ? '-' : (pinfo['model'] ?? ''),
+                Text(
+                    (pinfo['model'] ?? '').isEmpty
+                        ? '-'
+                        : (pinfo['model'] ?? ''),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13))),
-            cell(wSub,
+            cell(
+                wSub,
                 Text(subText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: nameStyle)),
-            cell(wFull,
+            cell(
+                wFull,
                 Text(fullText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1114,11 +1124,15 @@ class _PoPageState extends State<_PoPage> {
                       style: const TextStyle(fontSize: 13))),
               cell(
                   wTerm,
-                  Text(pick(m, ['_terminal']).isEmpty ? '-' : pick(m, ['_terminal']),
+                  Text(
+                      pick(m, ['_terminal']).isEmpty
+                          ? '-'
+                          : pick(m, ['_terminal']),
                       style: const TextStyle(fontSize: 13))),
               cell(
                   wSerial,
-                  Text(pick(m, ['_serial']).isEmpty ? '-' : pick(m, ['_serial']),
+                  Text(
+                      pick(m, ['_serial']).isEmpty ? '-' : pick(m, ['_serial']),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13))),
@@ -1151,12 +1165,16 @@ class _PoPageState extends State<_PoPage> {
       child: Row(children: [
         cell(wNo + wImg + wSub + wFull,
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
-        cell(wQty, Text(fmtNum(sumQty),
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+        cell(
+            wQty,
+            Text(fmtNum(sumQty),
+                style: const TextStyle(fontWeight: FontWeight.w800)),
             al: Alignment.centerRight),
         cell(wPrice, const SizedBox.shrink()),
-        cell(wAmt, Text('${_money(sumAmt)} $cur0',
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+        cell(
+            wAmt,
+            Text('${_money(sumAmt)} $cur0',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
             al: Alignment.centerRight),
       ]),
     ));
@@ -1185,99 +1203,105 @@ class _PoPageState extends State<_PoPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
       body: _tab == 0
-          ? (_viewMode > 0 ? _tableBody(g) : ListView(
-                // ignore: deprecated_member_use
-                cacheExtent: (widget.highlightProductId ?? '').isEmpty ? null : 100000,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              children: [
-                Text(
-                    [g.branch, g.grn, g.date]
-                        .where((e) => e.isNotEmpty)
-                        .join(' · '),
-                    style: TextStyle(color: p.mut, fontSize: 13)),
-                const SizedBox(height: 4),
-                Text('${g.items.length} ລາຍການ · ລວມ +${fmtNum(g.total)}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15)),
-                if (g.amount > 0)
-                  Text('ລວມເງິນຊື້: ${_money(g.amount)} ${g.currency}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
-                Row(children: [
-                  Expanded(
-                      child: Text(
-                          'ຄ່າຂົນສົ່ງ: ${_money(num0(pick(g.items.first, [
-                                'freightCost'
+          ? (_viewMode > 0
+              ? _tableBody(g)
+              : ListView(
+                  // ignore: deprecated_member_use
+                  cacheExtent:
+                      (widget.highlightProductId ?? '').isEmpty ? null : 100000,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  children: [
+                    Text(
+                        [g.branch, g.grn, g.date]
+                            .where((e) => e.isNotEmpty)
+                            .join(' · '),
+                        style: TextStyle(color: p.mut, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text('${g.items.length} ລາຍການ · ລວມ +${fmtNum(g.total)}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
+                    if (g.amount > 0)
+                      Text('ລວມເງິນຊື້: ${_money(g.amount)} ${g.currency}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 15)),
+                    Row(children: [
+                      Expanded(
+                          child: Text(
+                              'ຄ່າຂົນສົ່ງ: ${_money(num0(pick(g.items.first, [
+                                    'freightCost'
+                                  ])))} ${g.currency}',
+                              style: TextStyle(color: p.mut, fontSize: 13))),
+                      IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          tooltip: 'ແກ້ໄຂຄ່າຂົນສົ່ງ',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _editFreight),
+                    ]),
+                    Row(children: [
+                      Expanded(
+                          child: Text(
+                              'ວັນທີຮັບເຂົ້າ: ${_dateText(g.items.first)}',
+                              style: TextStyle(color: p.mut, fontSize: 13))),
+                      IconButton(
+                          icon: const Icon(Icons.edit_calendar_outlined,
+                              size: 18),
+                          tooltip: 'ແກ້ໄຂວັນທີ',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _editDate),
+                    ]),
+                    if (pick(g.items.first, ['totalAmount']).isNotEmpty)
+                      Text(
+                          'ມູນຄ່າ Invoice: ${_money(num0(pick(g.items.first, [
+                                'totalAmount'
                               ])))} ${g.currency}',
-                          style: TextStyle(color: p.mut, fontSize: 13))),
-                  IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      tooltip: 'ແກ້ໄຂຄ່າຂົນສົ່ງ',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _editFreight),
-                ]),
-                Row(children: [
-                  Expanded(
-                      child: Text('ວັນທີຮັບເຂົ້າ: ${_dateText(g.items.first)}',
-                          style: TextStyle(color: p.mut, fontSize: 13))),
-                  IconButton(
-                      icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-                      tooltip: 'ແກ້ໄຂວັນທີ',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _editDate),
-                ]),
-                if (pick(g.items.first, ['totalAmount']).isNotEmpty)
-                  Text(
-                      'ມູນຄ່າ Invoice: ${_money(num0(pick(g.items.first, [
-                            'totalAmount'
-                          ])))} ${g.currency}',
-                      style: TextStyle(color: p.mut, fontSize: 13)),
-                if (_actualInfo.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(_actualInfo,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.primary)),
-                  ),
-                const Divider(height: 24),
-                _viewToggleRow(),
-                for (final m in g.items)
-                  Row(children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final r = await widget.onItem(m);
-                          if (r == true && context.mounted) Navigator.pop(context);
-                        },
-                        child: _hlWrap(m, _itemRow(m)),
+                          style: TextStyle(color: p.mut, fontSize: 13)),
+                    if (_actualInfo.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(_actualInfo,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
-                    ),
-                    if (Api.can('PRODUCT_MANAGE'))
-                      IconButton(
-                        tooltip: 'ແກ້ໄຂສິນຄ້າ',
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 36, minHeight: 36),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                        onPressed: () => _editProduct(m),
-                      ),
-                    if (Api.can('RECEIVE'))
-                      IconButton(
-                        tooltip: 'ລຶບລາຍການ',
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 36, minHeight: 36),
-                        icon: Icon(Icons.delete_outline,
-                            size: 20, color: Colors.red.shade300),
-                        onPressed: () => _removeLine(m),
-                      ),
-                  ]),
-              ],
-            ))
+                    const Divider(height: 24),
+                    _viewToggleRow(),
+                    for (final m in g.items)
+                      Row(children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final r = await widget.onItem(m);
+                              if (r == true && context.mounted)
+                                Navigator.pop(context);
+                            },
+                            child: _hlWrap(m, _itemRow(m)),
+                          ),
+                        ),
+                        if (Api.can('PRODUCT_MANAGE'))
+                          IconButton(
+                            tooltip: 'ແກ້ໄຂສິນຄ້າ',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                                minWidth: 36, minHeight: 36),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                            onPressed: () => _editProduct(m),
+                          ),
+                        if (Api.can('RECEIVE'))
+                          IconButton(
+                            tooltip: 'ລຶບລາຍການ',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                                minWidth: 36, minHeight: 36),
+                            icon: Icon(Icons.delete_outline,
+                                size: 20, color: Colors.red.shade300),
+                            onPressed: () => _removeLine(m),
+                          ),
+                      ]),
+                  ],
+                ))
           : _tab == 1
               ? _PoFormTab(poNo: g.po)
               : PoDocsTab(poNo: g.po),
@@ -1579,8 +1603,7 @@ class _ItemPageState extends State<_ItemPage> {
                               _row('PO', pick(m, ['poNo'])),
                               _row('ເລກ GRN', pick(m, ['refNo', 'grnNo'])),
                               _row('ປະເພດ', pick(m, ['movementType', 'type'])),
-                              _row('ວັນທີ',
-                                  _ymd(d)),
+                              _row('ວັນທີ', _ymd(d)),
                               _row('ຜູ້ບັນທຶກ',
                                   pick(m, ['userName', 'createdBy'])),
                             ]),
@@ -1609,12 +1632,6 @@ class _ItemPageState extends State<_ItemPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) {
-          if (i == 3) {
-            openMapAtm(context, widget.item).then((_) {
-              if (mounted) _loadMapping();
-            });
-            return;
-          }
           setState(() => _tab = i);
         },
         destinations: const [
@@ -1624,8 +1641,6 @@ class _ItemPageState extends State<_ItemPage> {
               icon: Icon(Icons.receipt_long_outlined), label: 'ໃບແຈ້ງໜີ້'),
           NavigationDestination(
               icon: Icon(Icons.edit_outlined), label: 'ແກ້ໄຂ'),
-          NavigationDestination(
-              icon: Icon(Icons.atm_outlined), label: 'ແມັບ ATM'),
         ],
       ),
     );
@@ -3307,8 +3322,8 @@ Future<void> openPoByNo(BuildContext context, String poNo,
       builder: (_) => _PoPage(
         group: g,
         startMode: startMode,
-        onItem: (m) => nav.push<bool>(
-            MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
+        onItem: (m) => nav
+            .push<bool>(MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
       ),
     ));
   } catch (e) {
