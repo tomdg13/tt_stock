@@ -1,10 +1,9 @@
+import 'terminal_history.dart';
 import 'main_shell.dart';
 // Terminal info page with "Fix" and "Change terminal" actions.
 // New file: nothing existing is overwritten. Needs mobile_scanner (already in pubspec).
 import 'package:flutter/material.dart';
-import 'withdraw_page.dart';
 import 'withdraw_bill_list.dart';
-import 'request_status_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'api.dart';
 import 'crud.dart';
@@ -198,6 +197,158 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
     }
   }
 
+  Future<void> _mapAtm(Map<String, dynamic> m) async {
+    final bc = _barcode;
+    final typeId = pick(m, ['typeId']);
+    setState(() => _busy = true);
+    try {
+      final ad = await Api.get('/atms?limit=500');
+      final atms = <Map<String, dynamic>>[];
+      for (final e in asList(ad)) {
+        final a = Map<String, dynamic>.from(e);
+        if (pick(a, ['atmStatus', 'status']).toLowerCase() == 'active') {
+          atms.add(a);
+        }
+      }
+      atms.sort((a, b) => pick(a, ['atmId']).compareTo(pick(b, ['atmId'])));
+      if (!mounted) return;
+      final atm = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (c) {
+          var q = '';
+          return StatefulBuilder(builder: (c, setS) {
+            String sub(Map<String, dynamic> a) => pick(
+                a, ['atmLocation', 'location', 'atmName', 'name', 'remark']);
+            final list = atms.where((a) {
+              if (q.isEmpty) return true;
+              return '${pick(a, ['atmId'])} ${sub(a)}'
+                  .toLowerCase()
+                  .contains(q);
+            }).toList();
+            return Padding(
+              padding:
+                  EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+              child: SafeArea(
+                child: SizedBox(
+                  height: MediaQuery.of(c).size.height * 0.75,
+                  child: Column(children: [
+                    ListTile(
+                      title: Text('ເລືອກ ATM ສຳລັບ $bc',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: TextField(
+                        decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.search),
+                            hintText: 'ຄົ້ນຫາ ATM',
+                            border: OutlineInputBorder()),
+                        onChanged: (v) =>
+                            setS(() => q = v.trim().toLowerCase()),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(children: [
+                        for (final a in list)
+                          ListTile(
+                            title: Text(pick(a, ['atmId'])),
+                            subtitle: sub(a).isEmpty ? null : Text(sub(a)),
+                            onTap: () => Navigator.pop(c, pick(a, ['atmId'])),
+                          ),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            );
+          });
+        },
+      );
+      if (atm == null || atm.isEmpty || !mounted) return;
+      final td = await Api.get('/terminals?limit=5000');
+      final same = <String>[];
+      for (final e in asList(td)) {
+        final t = Map<String, dynamic>.from(e);
+        if (pick(t, ['atmId']) == atm &&
+            pick(t, ['typeId']) == typeId &&
+            pick(t, ['barcode']) != bc) {
+          same.add(pick(t, ['barcode']));
+        }
+      }
+      if (!mounted) return;
+      if (same.isNotEmpty) {
+        var old = same.first;
+        if (same.length > 1) {
+          final chosen = await showDialog<String>(
+            context: context,
+            builder: (c) => SimpleDialog(
+              title: Text('ATM $atm ມີຫຼາຍ Terminal ປະເພດນີ້ ເລືອກໂຕທີ່ຈະປ່ຽນ'),
+              children: [
+                for (final b in same)
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(c, b), child: Text(b)),
+              ],
+            ),
+          );
+          if (chosen == null || !mounted) return;
+          old = chosen;
+        }
+        final oldBc = old;
+        final okr = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('ຢືນຢັນການປ່ຽນ Terminal'),
+            content: Text(
+                'ຕູ້ $atm ມີ $oldBc ຢູ່ແລ້ວ\n\n$oldBc  →  $kMA\n$bc  →  $kInUse\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: const Text('ຍົກເລີກ')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('ຢືນຢັນ')),
+            ],
+          ),
+        );
+        if (okr != true) return;
+        await Api.post('/atms/${Uri.encodeComponent(atm)}/replace',
+            {'oldBarcode': oldBc, 'newBarcode': bc, 'oldStatus': kMA});
+        widget.onChanged?.call();
+        if (!mounted) return;
+        toastMsg(context, 'ປ່ຽນ Terminal ແລ້ວ');
+        _reload();
+        return;
+      }
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('ຢືນຢັນການແມັບ ATM'),
+          content: Text(
+              '$bc  →  ATM $atm ($kInUse)\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('ຍົກເລີກ')),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('ບັນທຶກ')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      await Api.post('/activities', activityBody(bc, kInUse, atmId: atm));
+      widget.onChanged?.call();
+      if (!mounted) return;
+      toastMsg(context, 'ແມັບ ATM ແລ້ວ');
+      _reload();
+    } catch (e) {
+      if (mounted) toastMsg(context, '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _kv(BuildContext c, String k, String v) {
     if (v.isEmpty) return const SizedBox();
     final p = pal(c);
@@ -297,6 +448,7 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                               pick(m, ['atmLocation', 'location'])),
                         ]),
                   ),
+                  ..._activitySection(c, m),
                   ..._installsSection(c, m),
                   const SizedBox(height: 12),
                   AppCard(title: 'ລາຍລະອຽດທັງໝົດ', child: DataView(m)),
@@ -318,6 +470,21 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                         (_busy || inUse == false)
                             ? null
                             : () => _change(m)),
+                  if (canManage)
+                    act(
+                        Icons.add_location_alt_outlined,
+                        'ແມັບ ATM',
+                        (_busy || atm.isNotEmpty || state.toLowerCase() == 'ma')
+                            ? null
+                            : () => _mapAtm(m)),
+                  act(
+                      Icons.history,
+                      'ປະຫວັດ',
+                      () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  HistoryPage(barcode: _barcode)))),
                 ]),
               ),
             ),
@@ -1303,6 +1470,64 @@ List<Widget> _installsSection(BuildContext c, Map<String, dynamic> m) {
                 ],
               ),
             ),
+        ],
+      ),
+    ),
+  ];
+}
+
+
+String _actTitle(List<Map<String, dynamic>> rows, int i) {
+  final st = pick(rows[i], ['status']);
+  final atm = pick(rows[i], ['atmId']);
+  if (atm.isNotEmpty) return '$st  ·  ATM $atm';
+  if (i + 1 < rows.length &&
+      pick(rows[i + 1], ['status']).toLowerCase() == 'in use' &&
+      pick(rows[i + 1], ['atmId']).isNotEmpty) {
+    return '$st  ·  ອອກຈາກ ATM ${pick(rows[i + 1], ['atmId'])}';
+  }
+  return st;
+}
+
+List<Widget> _activitySection(BuildContext c, Map<String, dynamic> m) {
+  final rows = asList(m['activities']);
+  if (rows.isEmpty) return const <Widget>[];
+  String fmt(String raw) {
+    final d = DateTime.tryParse(raw);
+    if (d == null) return raw;
+    final l = d.toLocal();
+    String t(int n) => n.toString().padLeft(2, '0');
+    return '${l.year}-${t(l.month)}-${t(l.day)} ${t(l.hour)}:${t(l.minute)}';
+  }
+
+  final shown = rows.length > 8 ? rows.sublist(0, 8) : rows;
+  final hint = TextStyle(fontSize: 12, color: Theme.of(c).hintColor);
+  return <Widget>[
+    const SizedBox(height: 12),
+    AppCard(
+      title: 'ປະຫວັດການໃຊ້ (${rows.length})',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < shown.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_actTitle(rows, i),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                      [
+                        fmt(pick(rows[i], ['activityDate'])),
+                        pick(rows[i], ['remark']),
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                      style: hint),
+                ],
+              ),
+            ),
+          if (rows.length > shown.length)
+            Text('ເບິ່ງທັງໝົດໃນປຸ່ມ ປະຫວັດ', style: hint),
         ],
       ),
     ),

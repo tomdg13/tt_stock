@@ -10,7 +10,9 @@ class _Ev {
   final DateTime? at;
   final String kind; // status | part
   final String title, sub;
-  _Ev(this.at, this.kind, this.title, this.sub);
+  final String status, atm, id;
+  _Ev(this.at, this.kind, this.title, this.sub,
+      {this.status = '', this.atm = '', this.id = ''});
 }
 
 class HistoryPage extends StatefulWidget {
@@ -25,6 +27,7 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   late Future<List<_Ev>> _f = _load();
   late String _filter = widget.initialFilter;
+  bool _asTable = true;
 
   bool get _byAtm => widget.atmId != null;
   String get _id => (_byAtm ? widget.atmId : widget.barcode) ?? '';
@@ -64,7 +67,8 @@ class _HistoryPageState extends State<HistoryPage> {
           _byAtm ? '$st  ·  $bc' : (atm.isEmpty ? st : '$st  ·  ATM $atm');
       final remark = pick(a, ['remark', 'equipmentList']).trim();
       ev.add(_Ev(DateTime.tryParse(pick(a, ['activityDate'])), 'status', title,
-          remark));
+          remark,
+          status: st, atm: atm, id: pick(a, ['activityId'])));
     }
     for (final l in logs) {
       final action = pick(l, ['action']);
@@ -87,6 +91,54 @@ class _HistoryPageState extends State<HistoryPage> {
     return ev;
   }
 
+  Widget _cycleTable(List<_Cycle> rows) {
+    String d(DateTime? v) {
+      if (v == null) return '-';
+      final l = v.toLocal();
+      String t(int n) => n.toString().padLeft(2, '0');
+      return '${l.year}-${t(l.month)}-${t(l.day)}';
+    }
+
+    const hs = TextStyle(fontWeight: FontWeight.w700, fontSize: 12);
+    const cs = TextStyle(fontSize: 12);
+    DataColumn col(String t) => DataColumn(label: Text(t, style: hs));
+    return cardBox(
+      context,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 12,
+          horizontalMargin: 10,
+          headingRowHeight: 40,
+          dataRowMinHeight: 40,
+          dataRowMaxHeight: 56,
+          columns: [
+            col('ATM ID'),
+            col('location'),
+            col('Use date'),
+            col('MA date'),
+            col('Ready date'),
+          ],
+          rows: [
+            for (final r in rows)
+              DataRow(cells: [
+                DataCell(Text(r.atm.isEmpty ? '-' : r.atm, style: cs)),
+                DataCell(ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(r.loc.isEmpty ? '-' : r.loc,
+                      style: cs, maxLines: 2, overflow: TextOverflow.ellipsis),
+                )),
+                DataCell(Text(d(r.use), style: cs)),
+                DataCell(Text(d(r.ma), style: cs)),
+                DataCell(Text(d(r.ready), style: cs)),
+              ]),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _fmt(DateTime? d) {
     if (d == null) return '';
     final l = d.toLocal();
@@ -107,7 +159,19 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     final p = pal(context);
     return Scaffold(
-      appBar: AppBar(title: Text('ປະຫວັດ · $_id')),
+      appBar: AppBar(
+        title: Text('ປະຫວັດ · $_id'),
+        actions: [
+          if (!_byAtm)
+            IconButton(
+              tooltip: _asTable ? 'ເບິ່ງແບບລາຍການ' : 'ເບິ່ງແບບຕາຕະລາງ',
+              icon: Icon(_asTable
+                  ? Icons.view_list_outlined
+                  : Icons.table_chart_outlined),
+              onPressed: () => setState(() => _asTable = !_asTable),
+            ),
+        ],
+      ),
       body: Column(children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -126,13 +190,21 @@ class _HistoryPageState extends State<HistoryPage> {
                 return const Center(child: CircularProgressIndicator());
               }
               if (s.hasError) return ErrorView(s.error!, _reload);
-              final items = (s.data ?? [])
-                  .where((e) => _filter == 'all' || e.kind == _filter)
-                  .toList();
+              final all = s.data ?? <_Ev>[];
+              final cyc = _byAtm ? <_Cycle>[] : _cycles(all);
+              final tableOn = cyc.isNotEmpty &&
+                  _asTable &&
+                  (_filter == 'all' || _filter == 'status');
+              final items = all.where((e) {
+                if (_filter != 'all' && e.kind != _filter) return false;
+                if (tableOn && e.kind == 'status') {
+                  return false;
+                }
+                return true;
+              }).toList();
               return RefreshIndicator(
                 onRefresh: () async => _reload(),
-                child: items.isEmpty
-                    ? ListView(children: [
+                child: (items.isEmpty && !tableOn) ? ListView(children: [
                         const SizedBox(height: 120),
                         Center(
                             child: Text('ຍັງບໍ່ມີປະຫວັດ',
@@ -140,9 +212,10 @@ class _HistoryPageState extends State<HistoryPage> {
                       ])
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                        itemCount: items.length,
+                        itemCount: items.length + (tableOn ? 1 : 0),
                         itemBuilder: (_, i) {
-                          final e = items[i];
+                          if (tableOn && i == 0) return _cycleTable(cyc);
+                          final e = items[tableOn ? i - 1 : i];
                           return cardBox(
                             context,
                             margin: const EdgeInsets.only(bottom: 8),
@@ -174,4 +247,43 @@ class _HistoryPageState extends State<HistoryPage> {
       ]),
     );
   }
+}
+
+
+class _Cycle {
+  final String atm, loc;
+  final DateTime? use;
+  DateTime? ma, ready;
+  _Cycle(this.atm, this.loc, this.use);
+}
+
+/// One row per In Use: the first MA after it, then the first Ready after that.
+List<_Cycle> _cycles(List<_Ev> evs) {
+  int cmpId(String a, String b) {
+    if (a.length != b.length) return a.length.compareTo(b.length);
+    return a.compareTo(b);
+  }
+
+  final zero = DateTime.fromMillisecondsSinceEpoch(0);
+  final st = evs.where((e) => e.kind == 'status').toList()
+    ..sort((a, b) {
+      final c = (a.at ?? zero).compareTo(b.at ?? zero);
+      return c != 0 ? c : cmpId(a.id, b.id);
+    });
+  final out = <_Cycle>[];
+  _Cycle? cur;
+  for (final e in st) {
+    final k = e.status.toLowerCase();
+    if (k == 'in use') {
+      cur = _Cycle(e.atm, e.sub, e.at);
+      out.add(cur);
+    } else if (cur != null) {
+      if (k == 'ma' && cur.ma == null && cur.ready == null) {
+        cur.ma = e.at;
+      } else if (k == 'ready' && cur.ready == null) {
+        cur.ready = e.at;
+      }
+    }
+  }
+  return out.reversed.toList();
 }

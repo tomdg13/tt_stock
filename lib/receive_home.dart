@@ -1,3 +1,4 @@
+import 'terminal_actions.dart' show openTerminalInfo;
 import 'po_map_atm.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
@@ -736,7 +737,7 @@ class _PoPageState extends State<_PoPage> {
 
   String _dateText(Map<String, dynamic> m) {
     final d = pick(m, ['receiptDate', 'movementDate', 'createdAt', 'date']);
-    return d.length >= 10 ? d.substring(0, 10) : d;
+    return _ymd(d);
   }
 
   Future<void> _editDate() async {
@@ -917,8 +918,7 @@ class _PoPageState extends State<_PoPage> {
     final terms = _terms
         .where((t) => _normPo(pick(t, ['poNumber', 'poNo'])) == po)
         .toList();
-    terms.sort((a, b) => num0(pick(a, ['terminalId']))
-        .compareTo(num0(pick(b, ['terminalId']))));
+    terms.sort(_cmpTid);
     final pool = <String, List<Map<String, dynamic>>>{};
     for (final t in terms) {
       pool.putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[]).add(t);
@@ -947,6 +947,7 @@ class _PoPageState extends State<_PoPage> {
       for (var i = 0; i < cnt; i++) {
         final c = Map<String, dynamic>.from(m);
         c['qtyChange'] = 1;
+        c['lineQty'] = cnt;
         c['amount'] = cost;
         final t = assign['${pick(m, ['itemId'])}#$i'];
         c['_terminal'] = t == null ? '-' : pick(t, ['barcode']);
@@ -1430,8 +1431,7 @@ class _ItemPageState extends State<_ItemPage> {
           if (_itemPoKey(pick(m, ['poNumber', 'poNo'])) == key) mine.add(m);
         }
       }
-      mine.sort((a, b) => num0(pick(a, ['terminalId']))
-          .compareTo(num0(pick(b, ['terminalId']))));
+      mine.sort(_cmpTid);
       final pool = <String, List<Map<String, dynamic>>>{};
       for (final t in mine) {
         pool
@@ -1493,7 +1493,17 @@ class _ItemPageState extends State<_ItemPage> {
           else if (_units.isEmpty)
             Text('-', style: TextStyle(color: p.mut))
           else
-            for (final u in _units) _row(u['barcode'] ?? '-', u['atm'] ?? '-'),
+            for (final u in _units)
+              (u['barcode'] ?? '-') == '-'
+                  ? _row('-', u['atm'] ?? '-')
+                  : InkWell(
+                      onTap: () =>
+                          openTerminalInfo(context, {'barcode': u['barcode']!}),
+                      child: Row(children: [
+                        Expanded(child: _row(u['barcode']!, u['atm'] ?? '-')),
+                        Icon(Icons.chevron_right, size: 18, color: p.mut),
+                      ]),
+                    ),
         ]),
       ),
     );
@@ -1550,7 +1560,7 @@ class _ItemPageState extends State<_ItemPage> {
   Widget build(BuildContext context) {
     final m = widget.item;
     final name = pick(m, ['productName', 'name', 'productId']);
-    final qty = pick(m, ['qtyChange', 'qty', 'quantity', 'delta']);
+    final qty = pick(m, ['lineQty', 'qtyChange', 'qty', 'quantity', 'delta']);
     final d = pick(m, ['movementDate', 'receiptDate', 'createdAt', 'date']);
     return Scaffold(
       appBar: AppBar(
@@ -1574,7 +1584,7 @@ class _ItemPageState extends State<_ItemPage> {
                               _row('ເລກ GRN', pick(m, ['refNo', 'grnNo'])),
                               _row('ປະເພດ', pick(m, ['movementType', 'type'])),
                               _row('ວັນທີ',
-                                  d.length >= 10 ? d.substring(0, 10) : d),
+                                  _ymd(d)),
                               _row('ຜູ້ບັນທຶກ',
                                   pick(m, ['userName', 'createdBy'])),
                             ]),
@@ -3308,4 +3318,26 @@ Future<void> openPoByNo(BuildContext context, String poNo,
   } catch (e) {
     msg.showSnackBar(SnackBar(content: Text('$e')));
   }
+}
+
+String _ymd(String d) {
+  if (d.length >= 10 && d.contains('T') && d.endsWith('Z')) {
+    final t = DateTime.tryParse(d);
+    if (t != null) {
+      final l = t.toLocal();
+      return '${l.year.toString().padLeft(4, '0')}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
+    }
+  }
+  return d.length >= 10 ? d.substring(0, 10) : d;
+}
+
+int _cmpTid(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final x = pick(a, ['terminalId']);
+  final y = pick(b, ['terminalId']);
+  final nx = double.tryParse(x);
+  final ny = double.tryParse(y);
+  if (nx != null && ny != null) return nx.compareTo(ny);
+  if (nx != null) return -1;
+  if (ny != null) return 1;
+  return x.compareTo(y);
 }
