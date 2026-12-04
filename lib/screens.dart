@@ -1128,56 +1128,6 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
     if (m != null) await _addCode(pick(m, ['barcode']));
   }
 
-  Future<void> _replace(bool byScan) async {
-    try {
-      final old = await _pickCurrent();
-      if (old == null || !mounted) return;
-      final oldCode = pick(old, ['barcode']);
-      final oi = await Api.get('/terminals/${Uri.encodeComponent(oldCode)}');
-      final typeId =
-          oi is Map && oi['typeId'] != null ? '${oi['typeId']}' : null;
-      if (!mounted) return;
-      String? raw;
-      if (byScan) {
-        raw = await _scan();
-      } else {
-        final m = await _pickTerminal(typeId: typeId);
-        raw = m == null ? null : pick(m, ['barcode']);
-      }
-      if (raw == null || raw.trim().isEmpty || !mounted) return;
-      final nc = raw.trim();
-      if (nc == oldCode) {
-        _snack('Terminal ຊ້ຳກັນ');
-        return;
-      }
-      final ni = await Api.get('/terminals/${Uri.encodeComponent(nc)}');
-      if (!mounted) return;
-      final st = ni is Map ? '${ni['state'] ?? ''}' : '';
-      final cur = ni is Map ? '${ni['atmId'] ?? ''}' : '';
-      if (st == 'In Use' && cur == widget.atmId) {
-        _snack('Terminal ໃໝ່ຢູ່ໃນຕູ້ນີ້ແລ້ວ');
-        return;
-      }
-      final warn = <String>[
-        if (st == 'In Use' && cur.isNotEmpty) 'Terminal ໃໝ່ຢູ່ໃນຕູ້ $cur',
-        if (typeId != null && ni is Map && '${ni['typeId']}' != typeId)
-          'ປະເພດບໍ່ຕົງກັນ',
-      ];
-      final note = warn.isEmpty ? '' : '\n⚠ ${warn.join(', ')}';
-      if (!await _confirm('ປ່ຽນ $oldCode → $nc ໃນຕູ້ ${widget.atmId}?$note')) {
-        return;
-      }
-      await Api.post('/atms/${Uri.encodeComponent(widget.atmId)}/replace',
-          {'oldBarcode': oldCode, 'newBarcode': nc});
-      if (!mounted) return;
-      setState(() {
-        _rev++;
-      });
-      _snack('ປ່ຽນແລ້ວ');
-    } catch (e) {
-      if (mounted) _snack('$e');
-    }
-  }
 
   Widget _act(IconData icon, String label, VoidCallback onTap) => Expanded(
         child: InkWell(

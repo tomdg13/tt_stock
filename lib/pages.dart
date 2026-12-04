@@ -1345,16 +1345,6 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-  Future<void> _addMore(Map<String, dynamic> t) async {
-    final ok = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(
-            builder: (_) => _TrfAddPage(
-                trfId: pick(t, ['id']),
-                fromBranchId: pick(t, ['fromBranchId']),
-                ref: pick(t, ['transferNo', 'ref', 'id']))));
-    if (ok == true) _reload();
-  }
 
   // _trfNavTap marker
   Map<String, String> _img = {};
