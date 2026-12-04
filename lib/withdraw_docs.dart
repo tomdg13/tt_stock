@@ -13,8 +13,8 @@ import 'product_images.dart' show productImageUrl;
 import 'purchase_orders.dart' show kPoDocExt;
 import 'withdraw_bill.dart' show WithdrawBillPage;
 import 'package:pdf/pdf.dart' show PdfPageFormat;
-import 'package:printing/printing.dart' show Printing;
 import 'price_report_export.dart' show buildWithdrawalSticker;
+import 'terminal_actions.dart' show printPdfSmart;
 import 'withdraw_ship.dart';
 
 /// Documents of an approved withdrawal (upload by the branch, check by Head Office).
@@ -39,8 +39,7 @@ String _wdMime(String name) {
     'docx':
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'xls': 'application/vnd.ms-excel',
-    'xlsx':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   };
   return m[e] ?? 'application/octet-stream';
 }
@@ -61,14 +60,16 @@ Color wdDocStatusColor(String s) => s == 'submitted'
             ? Colors.red
             : Colors.grey;
 
-String wdStageLabel(int s) => const {
+String wdStageLabel(int s) =>
+    const {
       2: 'ຂັ້ນ 2 · ອັບເອກະສານທີ່ເຊັນແລ້ວ',
       3: 'ຂັ້ນ 3 · HQ ອະນຸມັດ (ອັບໃບສົ່ງເຄື່ອງໄດ້)',
       4: 'ຂັ້ນ 4 · HQ ສົ່ງອາໄຫຼ່ ແລະ ສາຂາຮັບເຄື່ອງ (ຮູບ)',
       5: 'ຂັ້ນ 5 · ຕິດຕັ້ງ (ຮູບເຄື່ອງທີ່ຕິດຕັ້ງ)',
       6: 'ຂັ້ນ 6 · ສົ່ງອາໄຫຼ່ມີບັນຫາກັບ (ຮູບ)',
       7: 'ຂັ້ນ 7 · HQ ຮັບຄືນ ແລະ ປິດເຄດ (ຮູບ)',
-    }[s] ?? 'ຂັ້ນ $s';
+    }[s] ??
+    'ຂັ້ນ $s';
 
 String wdStageStatusLabel(Map<String, dynamic> w) {
   final st = '${w['status'] ?? ''}';
@@ -256,9 +257,10 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     });
     try {
       final base = Api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-      final req =
-          http.MultipartRequest('POST', Uri.parse('$base/withdrawals/$_id/docs'));
-      if (Api.token != null) req.headers['Authorization'] = 'Bearer ${Api.token}';
+      final req = http.MultipartRequest(
+          'POST', Uri.parse('$base/withdrawals/$_id/docs'));
+      if (Api.token != null)
+        req.headers['Authorization'] = 'Bearer ${Api.token}';
       req.fields['stage'] = '$_stage';
       if (_stage >= 4 && _stage <= 6) {
         req.fields['hasProblem'] = _problem ? '1' : '0';
@@ -311,8 +313,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
         ),
       );
     } else {
-      final ok = await launchUrl(Uri.parse(url),
-          mode: LaunchMode.externalApplication);
+      final ok =
+          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (!ok) _msg('ເປີດໄຟລ໌ບໍ່ໄດ້');
     }
   }
@@ -338,7 +340,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
 
   String _evName(String n) {
     if (n.startsWith('SHIP-NOTE_')) return 'ໃບນຳສົ່ງ · ${n.substring(10)}';
-    if (n.startsWith('SHIP-PHOTO_')) return 'ຮູບເຄື່ອງສົ່ງ · ${n.substring(11)}';
+    if (n.startsWith('SHIP-PHOTO_'))
+      return 'ຮູບເຄື່ອງສົ່ງ · ${n.substring(11)}';
     return n;
   }
 
@@ -419,9 +422,7 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
           child: Stack(alignment: Alignment.topCenter, children: [
             if (line)
               Positioned(
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 2, color: lineC)),
+                  top: 0, bottom: 0, child: Container(width: 2, color: lineC)),
             Padding(padding: EdgeInsets.only(top: top), child: marker),
           ]),
         ),
@@ -460,7 +461,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     for (final d in _docs) {
       var s = int.tryParse('${d['stage'] ?? ''}') ?? 2;
       final n = '${d['name'] ?? ''}';
-      if (s == 4 && (n.startsWith('SHIP-NOTE_') || n.startsWith('SHIP-PHOTO_'))) {
+      if (s == 4 &&
+          (n.startsWith('SHIP-NOTE_') || n.startsWith('SHIP-PHOTO_'))) {
         s = 8; // HQ ship step
       }
       by.putIfAbsent(s, () => <Map<String, dynamic>>[]).add(d);
@@ -486,8 +488,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     Widget dot(bool hot) => Container(
         width: 8,
         height: 8,
-        decoration: BoxDecoration(
-            shape: BoxShape.circle, color: hot ? base : cold));
+        decoration:
+            BoxDecoration(shape: BoxShape.circle, color: hot ? base : cold));
     final rows = <(Widget, Widget, double)>[];
     for (var gi = 0; gi < stages.length; gi++) {
       final s = stages[gi];
@@ -497,9 +499,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
       final top = gi == 0;
       final done = list.isNotEmpty ||
           (s == 8 && '${widget.w['shippedAt'] ?? ''}'.isNotEmpty);
-      final bg = top
-          ? (done ? Colors.green : cs.primary)
-          : cs.surfaceContainerHighest;
+      final bg =
+          top ? (done ? Colors.green : cs.primary) : cs.surfaceContainerHighest;
       rows.add((
         Container(
           width: 32,
@@ -697,7 +698,8 @@ class WithdrawDocsSectionState extends State<WithdrawDocsSection> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Expanded(
                 child: Text('ເອກະສານ',
@@ -805,12 +807,10 @@ class _WithdrawDocCheckPageState extends State<WithdrawDocCheckPage> {
                             onPressed: _reload, child: const Text('ລອງໃໝ່')),
                       ]);
                 }
-                final rows = (snap.data ?? [])
-                    .where((w) {
-                      final st = '${w['docStatus'] ?? ''}';
-                      return _all ? st.isNotEmpty : st == 'submitted';
-                    })
-                    .toList();
+                final rows = (snap.data ?? []).where((w) {
+                  final st = '${w['docStatus'] ?? ''}';
+                  return _all ? st.isNotEmpty : st == 'submitted';
+                }).toList();
                 if (rows.isEmpty) {
                   return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -894,11 +894,13 @@ class _WithdrawDocCheckDetailState extends State<WithdrawDocCheckDetail> {
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(result == 'checked' ? 'ບັນທຶກ: ຜ່ານ' : 'ບັນທຶກ: ບໍ່ຜ່ານ')));
+          content:
+              Text(result == 'checked' ? 'ບັນທຶກ: ຜ່ານ' : 'ບັນທຶກ: ບໍ່ຜ່ານ')));
       Navigator.pop(context, true);
     } catch (e) {
       debugPrint('[WD] check failed: $e');
-      if (mounted) setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -909,7 +911,8 @@ class _WithdrawDocCheckDetailState extends State<WithdrawDocCheckDetail> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
               width: 110,
-              child: Text(k, style: const TextStyle(fontWeight: FontWeight.w600))),
+              child:
+                  Text(k, style: const TextStyle(fontWeight: FontWeight.w600))),
           Expanded(child: Text(v.isEmpty ? '-' : v)),
         ]),
       );
@@ -962,7 +965,8 @@ class _WithdrawDocCheckDetailState extends State<WithdrawDocCheckDetail> {
           if (_error != null)
             Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent))),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -987,7 +991,6 @@ class _WithdrawDocCheckDetailState extends State<WithdrawDocCheckDetail> {
     );
   }
 }
-
 
 // ---------------------------------------------------------------------------
 // Documents page of one withdrawal (opened from the bill page bottom bar)
@@ -1118,17 +1121,17 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
         context,
         MaterialPageRoute(
             builder: (_) => WithdrawShipPage(Map<String, dynamic>.from(_w),
-                onPrint: (sp, rp) async {
-              final d = Map<String, dynamic>.from(_w);
-              d['senderPhone'] = sp;
-              d['receiverPhone'] = rp;
-              final bytes = await buildWithdrawalSticker(d, back: false);
-              if (!mounted) return;
-              await printPdfSmart(context, bytes,
-                  name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
-                  format: const PdfPageFormat(
-                      100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
-            })));
+                    onPrint: (sp, rp) async {
+                  final d = Map<String, dynamic>.from(_w);
+                  d['senderPhone'] = sp;
+                  d['receiverPhone'] = rp;
+                  final bytes = await buildWithdrawalSticker(d, back: false);
+                  if (!mounted) return;
+                  await printPdfSmart(context, bytes,
+                      name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
+                      format: const PdfPageFormat(
+                          100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
+                })));
     await _reloadW();
     await _key.currentState?.reload();
   }
@@ -1179,8 +1182,8 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
           if (Api.can('WD_S7') &&
               '${_w['status']}' == 'open' &&
               (int.tryParse('${_w['stage'] ?? ''}') ?? 0) == 7)
-            PlanNavItem(Icons.task_alt, 'ປິດເຄດ',
-                _closing ? null : _closeCase, loading: _closing),
+            PlanNavItem(Icons.task_alt, 'ປິດເຄດ', _closing ? null : _closeCase,
+                loading: _closing),
         ],
       ),
     );

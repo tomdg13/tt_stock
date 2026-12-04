@@ -7,7 +7,8 @@ import 'branch_contacts_page.dart';
 import 'plan_bar.dart';
 import 'withdraw_docs.dart';
 import 'ldb_letterhead.dart' show LdbLetterhead, loadLetterhead;
-import 'price_report_export.dart' show buildWithdrawalPdf, buildWithdrawalSticker;
+import 'price_report_export.dart'
+    show buildWithdrawalPdf, buildWithdrawalSticker;
 import 'product_images.dart' show productImageUrl;
 
 /// ໃບເບີກອາໄຫຼ່: one withdrawal as a bill. The preview shows the LDB letterhead;
@@ -358,8 +359,8 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
     if (note == null) return;
     if (note.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('ກະລຸນາໃສ່ໝາຍເຫດ')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('ກະລຸນາໃສ່ໝາຍເຫດ')));
       }
       return;
     }
@@ -368,8 +369,8 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
       await Api.post('/withdrawals/${_d['id']}/reject', {'note': note});
       await _reloadD();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('ບໍ່ອະນຸມັດ ສົ່ງກັບໃຫ້ສາຂາແກ້ໄຂ')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('ບໍ່ອະນຸມັດ ສົ່ງກັບໃຫ້ສາຂາແກ້ໄຂ')));
       }
     } catch (e) {
       if (mounted) {
@@ -471,9 +472,11 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
     }
 
     final pa = TextEditingController(
-        text: firstOf(['${_d['senderPhone'] ?? ''}', '${_d['fromPhone'] ?? ''}']));
+        text: firstOf(
+            ['${_d['senderPhone'] ?? ''}', '${_d['fromPhone'] ?? ''}']));
     final pb = TextEditingController(
-        text: firstOf(['${_d['receiverPhone'] ?? ''}', '${_d['toPhone'] ?? ''}']));
+        text: firstOf(
+            ['${_d['receiverPhone'] ?? ''}', '${_d['toPhone'] ?? ''}']));
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(builder: (c2, setD) {
@@ -560,7 +563,8 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
       await Printing.layoutPdf(
           onLayout: (_) async => bytes,
           name: '$_name-sticker',
-          format: const PdfPageFormat(100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
+          format: const PdfPageFormat(
+              100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
     } catch (e) {
       debugPrint('[WD] sticker failed: $e');
       if (mounted) {
@@ -622,20 +626,24 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
                         await Printing.sharePdf(
                             bytes: bytes, filename: '$_name.pdf');
                       }));
-          final okBtn = PlanNavItem(Icons.check_circle_outline, 'ອະນຸມັດ',
-              _busy ? null : _approve);
-          final noBtn = PlanNavItem(Icons.cancel_outlined, 'ບໍ່ອະນຸມັດ',
-              _busy ? null : _reject);
-          final closeBtn = PlanNavItem(
-              Icons.task_alt, 'ປິດເຄດ', _busy ? null : _closeCase);
+          final okBtn = PlanNavItem(
+              Icons.check_circle_outline, 'ອະນຸມັດ', _busy ? null : _approve);
+          final noBtn = PlanNavItem(
+              Icons.cancel_outlined, 'ບໍ່ອະນຸມັດ', _busy ? null : _reject);
+          final closeBtn =
+              PlanNavItem(Icons.task_alt, 'ປິດເຄດ', _busy ? null : _closeCase);
           final folder = docs(Icons.folder_outlined, 'ເອກະສານ');
           final List<PlanNavItem> items;
           if (st == 'closed') {
             items = [folder, prn, shr];
           } else if (st == 'requested' && sg == 3) {
-            items = Api.can('WD_S3') ? [folder, okBtn, noBtn, prn] : [folder, prn, shr];
+            items = Api.can('WD_S3')
+                ? [folder, okBtn, noBtn, prn]
+                : [folder, prn, shr];
           } else if (sg == 7) {
-            items = Api.can('WD_S7') ? [folder, closeBtn, prn, shr] : [folder, prn, shr];
+            items = Api.can('WD_S7')
+                ? [folder, closeBtn, prn, shr]
+                : [folder, prn, shr];
           } else if (st == 'requested') {
             items = [
               Api.can('WD_S2') ? docs(Icons.upload_file, 'ອັບເອກະສານ') : folder,
@@ -644,7 +652,9 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
             ];
           } else if (sg == 4) {
             items = [
-              Api.can('WD_S4') ? docs(Icons.inventory_2_outlined, 'ຮັບເຄື່ອງ') : folder,
+              Api.can('WD_S4')
+                  ? docs(Icons.inventory_2_outlined, 'ຮັບເຄື່ອງ')
+                  : folder,
               prn,
               shr
             ];
@@ -670,7 +680,8 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
           final showStk = (st == 'open' || st == 'closed') && sg >= 4;
           final List<PlanNavItem> out;
           if (needShip) {
-            out = Api.can('WD_S3') ? [folder, stk, prn, shr] : [folder, prn, shr];
+            out =
+                Api.can('WD_S3') ? [folder, stk, prn, shr] : [folder, prn, shr];
           } else {
             out = showStk ? [...items, stk] : items;
           }
