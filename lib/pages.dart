@@ -1345,7 +1345,6 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-
   // _trfNavTap marker
   Map<String, String> _img = {};
 
@@ -1537,6 +1536,12 @@ class _TransferScreenState extends State<TransferScreen> {
                       'toBranchId'
                     ])} · ${items.length} ລາຍການ',
                 style: TextStyle(color: p.mut, fontSize: 13)),
+            if (lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child:
+                    Text(lines, style: TextStyle(color: p.mut, fontSize: 12)),
+              ),
           ]),
         ),
         if (st == 'in_transit')
