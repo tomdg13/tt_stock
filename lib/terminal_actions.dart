@@ -39,55 +39,78 @@ Future<void> openTerminalInfo(
             builder: (_) => TerminalInfoPage(terminal, onChanged: onChanged)));
 
 // ------------------------------------------------------------ info page
-// ---- print barcode label (sticker / POS roll) ----
-// Change these two numbers to match your label size (mm).
-const double kLabelWmm = 50;
-const double kLabelHmm = 30;
+// ---- print barcode as POS receipt (roll) ----
+// 80 = 80mm roll, 58 = 58mm roll.
+const double kRollWmm = 80;
 
-Future<void> printTerminalBarcode(BuildContext context, Map<String, dynamic> m,
-    {String? seq}) async {
+Future<void> printTerminalBarcode(
+    BuildContext context, Map<String, dynamic> m) async {
   final bc = pick(m, ['barcode']);
   if (bc.isEmpty) return;
-  final model = pick(m, ['model', 'modelName', 'atmModel']);
-  final caption = model.isEmpty ? bc : '$bc($model)';
   const mm = bpdf.PdfPageFormat.mm;
+  final rows = <MapEntry<String, String>>[
+    MapEntry('Type', pick(m, ['typeName'])),
+    MapEntry('Model', pick(m, ['model', 'modelName'])),
+    MapEntry('Serial', pick(m, ['serial', 'serialNo', 'serialNumber'])),
+    MapEntry('PO', pick(m, ['poNumber', 'poNo'])),
+    MapEntry('ATM', pick(m, ['atmId'])),
+  ].where((e) => e.value.isNotEmpty).toList();
+  final now = DateTime.now().toString().substring(0, 16);
   try {
     await bp.Printing.layoutPdf(
       name: 'barcode-$bc',
-      format: const bpdf.PdfPageFormat(kLabelWmm * mm, kLabelHmm * mm,
-          marginAll: 2 * mm),
+      format:
+          bpdf.PdfPageFormat(kRollWmm * mm, double.infinity, marginAll: 3 * mm),
       onLayout: (fmt) async {
         final doc = bw.Document();
         doc.addPage(bw.Page(
           pageFormat: fmt,
           build: (_) => bw.Column(
-              crossAxisAlignment: bw.CrossAxisAlignment.start,
-              mainAxisAlignment: bw.MainAxisAlignment.center,
+              crossAxisAlignment: bw.CrossAxisAlignment.stretch,
               children: [
-                if (seq != null && seq.isNotEmpty)
-                  bw.Container(
-                    padding: const bw.EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 1),
-                    decoration: bw.BoxDecoration(
-                        color: bpdf.PdfColor.fromInt(0xFFCDE8FA),
-                        borderRadius: bw.BorderRadius.circular(6)),
-                    child: bw.Text('#$seq',
-                        style: bw.TextStyle(
-                            fontSize: 7, fontWeight: bw.FontWeight.bold)),
-                  ),
-                bw.SizedBox(height: 2),
-                bw.BarcodeWidget(
-                    barcode: bwb.Barcode.code128(),
-                    data: bc,
-                    width: (kLabelWmm - 4) * mm,
-                    height: (kLabelHmm - 14) * mm,
-                    drawText: false),
-                bw.SizedBox(height: 2),
                 bw.Center(
-                  child: bw.Text(caption,
-                      style: bw.TextStyle(
-                          fontSize: 8, fontWeight: bw.FontWeight.bold)),
+                    child: bw.Text('TT STOCK',
+                        style: bw.TextStyle(
+                            fontSize: 12, fontWeight: bw.FontWeight.bold))),
+                bw.Center(
+                    child: bw.Text('TERMINAL LABEL',
+                        style: const bw.TextStyle(fontSize: 8))),
+                bw.Divider(thickness: 0.5, height: 8),
+                bw.Center(
+                  child: bw.BarcodeWidget(
+                      barcode: bwb.Barcode.code128(),
+                      data: bc,
+                      width: (kRollWmm - 8) * mm,
+                      height: 18 * mm,
+                      drawText: false),
                 ),
+                bw.SizedBox(height: 3),
+                bw.Center(
+                    child: bw.Text(bc,
+                        style: bw.TextStyle(
+                            fontSize: 12, fontWeight: bw.FontWeight.bold))),
+                bw.Divider(thickness: 0.5, height: 8),
+                for (final r in rows)
+                  bw.Padding(
+                    padding: const bw.EdgeInsets.symmetric(vertical: 1),
+                    child: bw.Row(
+                        mainAxisAlignment: bw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          bw.Text(r.key,
+                              style: const bw.TextStyle(fontSize: 8)),
+                          bw.Flexible(
+                              child: bw.Text(r.value,
+                                  textAlign: bw.TextAlign.right,
+                                  style: bw.TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: bw.FontWeight.bold))),
+                        ]),
+                  ),
+                bw.Divider(thickness: 0.5, height: 8),
+                bw.Center(
+                    child:
+                        bw.Text(now, style: const bw.TextStyle(fontSize: 7))),
+                bw.SizedBox(height: 12),
               ]),
         ));
         return doc.save();
