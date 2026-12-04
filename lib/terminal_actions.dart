@@ -39,40 +39,55 @@ Future<void> openTerminalInfo(
             builder: (_) => TerminalInfoPage(terminal, onChanged: onChanged)));
 
 // ------------------------------------------------------------ info page
-// ---- print barcode label (50x30 mm, Code128) ----
-Future<void> printTerminalBarcode(
-    BuildContext context, Map<String, dynamic> m) async {
+// ---- print barcode label (sticker / POS roll) ----
+// Change these two numbers to match your label size (mm).
+const double kLabelWmm = 50;
+const double kLabelHmm = 30;
+
+Future<void> printTerminalBarcode(BuildContext context, Map<String, dynamic> m,
+    {String? seq}) async {
   final bc = pick(m, ['barcode']);
   if (bc.isEmpty) return;
-  final serial = pick(m, ['serial', 'serialNo', 'serialNumber']);
-  final po = pick(m, ['poNumber', 'poNo']);
+  final model = pick(m, ['model', 'modelName', 'atmModel']);
+  final caption = model.isEmpty ? bc : '$bc($model)';
+  const mm = bpdf.PdfPageFormat.mm;
   try {
     await bp.Printing.layoutPdf(
       name: 'barcode-$bc',
-      format: const bpdf.PdfPageFormat(
-          50 * bpdf.PdfPageFormat.mm, 30 * bpdf.PdfPageFormat.mm,
-          marginAll: 2 * bpdf.PdfPageFormat.mm),
+      format: const bpdf.PdfPageFormat(kLabelWmm * mm, kLabelHmm * mm,
+          marginAll: 2 * mm),
       onLayout: (fmt) async {
         final doc = bw.Document();
         doc.addPage(bw.Page(
           pageFormat: fmt,
           build: (_) => bw.Column(
+              crossAxisAlignment: bw.CrossAxisAlignment.start,
               mainAxisAlignment: bw.MainAxisAlignment.center,
-              crossAxisAlignment: bw.CrossAxisAlignment.center,
               children: [
+                if (seq != null && seq.isNotEmpty)
+                  bw.Container(
+                    padding: const bw.EdgeInsets.symmetric(
+                        horizontal: 4, vertical: 1),
+                    decoration: bw.BoxDecoration(
+                        color: bpdf.PdfColor.fromInt(0xFFCDE8FA),
+                        borderRadius: bw.BorderRadius.circular(6)),
+                    child: bw.Text('#$seq',
+                        style: bw.TextStyle(
+                            fontSize: 7, fontWeight: bw.FontWeight.bold)),
+                  ),
+                bw.SizedBox(height: 2),
                 bw.BarcodeWidget(
                     barcode: bwb.Barcode.code128(),
                     data: bc,
-                    width: 44 * bpdf.PdfPageFormat.mm,
-                    height: 12 * bpdf.PdfPageFormat.mm,
+                    width: (kLabelWmm - 4) * mm,
+                    height: (kLabelHmm - 14) * mm,
                     drawText: false),
-                bw.SizedBox(height: 1),
-                bw.Text(bc,
-                    style: bw.TextStyle(
-                        fontSize: 9, fontWeight: bw.FontWeight.bold)),
-                if (serial.isNotEmpty || po.isNotEmpty)
-                  bw.Text([serial, po].where((e) => e.isNotEmpty).join(' | '),
-                      style: const bw.TextStyle(fontSize: 6)),
+                bw.SizedBox(height: 2),
+                bw.Center(
+                  child: bw.Text(caption,
+                      style: bw.TextStyle(
+                          fontSize: 8, fontWeight: bw.FontWeight.bold)),
+                ),
               ]),
         ));
         return doc.save();
