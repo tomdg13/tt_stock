@@ -1123,8 +1123,8 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
               d['senderPhone'] = sp;
               d['receiverPhone'] = rp;
               final bytes = await buildWithdrawalSticker(d, back: false);
-              await Printing.layoutPdf(
-                  onLayout: (_) async => bytes,
+              if (!mounted) return;
+              await printPdfSmart(context, bytes,
                   name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
                   format: const PdfPageFormat(
                       100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));

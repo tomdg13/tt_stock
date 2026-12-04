@@ -7,6 +7,7 @@ import 'main_shell.dart';
 // Terminal info page with "Fix" and "Change terminal" actions.
 // New file: nothing existing is overwritten. Needs mobile_scanner (already in pubspec).
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'withdraw_bill_list.dart';
@@ -184,6 +185,29 @@ Future<void> printTerminalBarcode(
   } catch (e) {
     if (context.mounted) toastMsg(context, '$e');
   }
+}
+
+/// P10: raster the PDF to a 384px-wide image and print at once.
+/// Other devices: normal print dialog.
+Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
+    {required String name, required bpdf.PdfPageFormat format}) async {
+  if (await _isP10()) {
+    try {
+      // 58mm paper = 384 dots; 384 / (format width in inches) = dpi
+      final dpi = 384 / (format.width / 72);
+      await for (final page in bp.Printing.raster(bytes, dpi: dpi)) {
+        final png = await page.toPng();
+        final r = await _p10.invokeMethod<String>('printImage', {'png': png});
+        if (r != 'ok' && context.mounted) toastMsg(context, 'P10: $r');
+        break;
+      }
+    } catch (e) {
+      if (context.mounted) toastMsg(context, '$e');
+    }
+    return;
+  }
+  await bp.Printing.layoutPdf(
+      onLayout: (_) async => bytes, name: name, format: format);
 }
 
 class TerminalInfoPage extends StatefulWidget {
