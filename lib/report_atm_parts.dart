@@ -45,7 +45,6 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   double _v(dynamic v) => double.tryParse('$v') ?? 0;
-  // ignore: unused_element
   String _po(dynamic x) =>
       pick(x, ['poNo']).isEmpty ? 'ບໍ່ມີ PO' : pick(x, ['poNo']);
 
@@ -106,9 +105,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
           pick(m, ['typeName']),
           pick(m, ['partNo']),
         ];
-        _ptById[pick(m, ['id', 'productId'])] = pick(m, ['partType']).isEmpty
-            ? 'FULL'
-            : pick(m, ['partType']).toUpperCase();
+        _ptById[pick(m, ['id', 'productId'])] = pick(m, ['partType']).isEmpty ? 'FULL' : pick(m, ['partType']).toUpperCase();
         final img = pick(m, ['imageUrl', 'image', 'photo']);
         if (img.isEmpty) continue;
         final id = pick(m, ['id', 'productId']);
@@ -452,7 +449,6 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     return '${f(info[0])}|${f(info[1])}|${f(type)}|$q|${f(loc)}|${f(atm)}|${f(code)}|${f(po)}';
   }
 
-  // ignore: unused_element
   List<BranchPoItem> _posFor(BranchPriceRow r) {
     final list = _pos
         .where((x) =>
@@ -475,8 +471,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
                   in _items.where((e) => '${e['grnId']}' == '${x['id']}'))
                 BranchLineItem(
                     name: pick(e, ['name']),
-                    sub: _pipe(
-                        e, pick(e, ['name']), r.branch, 'x', pick(x, ['poNo'])),
+                    sub: _pipe(e, pick(e, ['name']), r.branch, 'x', pick(x, ['poNo'])),
                     amount: '${_k(e['amount'])} ${pick(x, ['currency'])}',
                     qty: '+${pick(e, ['qty'])}',
                     imageUrl: _imgFor(e)),
@@ -484,7 +479,6 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     ];
   }
 
-  // ignore: unused_element
   List<BranchPoItem> _usedGroupsFor(BranchPriceRow r) {
     final list = _used
         .where((x) =>
@@ -515,8 +509,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
           for (final x in xs)
             BranchLineItem(
                 name: pick(x, ['productName']),
-                sub: _pipe(x, pick(x, ['productName']), 'x', pick(x, ['atmId']),
-                    pick(x, ['poNo'])),
+                sub: _pipe(x, pick(x, ['productName']), 'x', pick(x, ['atmId']), pick(x, ['poNo'])),
                 amount: '${_k(x['amount'])} ${pick(x, ['currency'])}',
                 qty: '-${pick(x, ['qty'])}',
                 imageUrl: _imgFor(x, 'productName')),
@@ -526,7 +519,6 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     return out;
   }
 
-  // ignore: unused_element
   List<BranchLineItem> _usedFor(BranchPriceRow r) {
     final list = _used
         .where((x) =>
@@ -539,15 +531,13 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             name: pick(x, ['atmId']).isEmpty
                 ? pick(x, ['productName'])
                 : 'ATM ${pick(x, ['atmId'])}',
-            sub: _pipe(x, pick(x, ['productName']), 'x', pick(x, ['atmId']),
-                pick(x, ['poNo'])),
+            sub: _pipe(x, pick(x, ['productName']), 'x', pick(x, ['atmId']), pick(x, ['poNo'])),
             amount: '${_k(x['amount'])} ${pick(x, ['currency'])}',
             qty: '-${pick(x, ['qty'])}',
             imageUrl: _imgFor(x, 'productName')),
     ];
   }
 
-  // ignore: unused_element
   Widget _brandTable() {
     final p = pal(context);
     final cs = Theme.of(context).colorScheme;
@@ -584,12 +574,12 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
 
     final ents = <List<String>>[];
     for (final e in _items) {
-      ents.add(
-          make(e, 'Stock', grnPo['${e['grnId']}'] ?? '', _v(e['amount']), 0));
+      ents.add(make(
+          e, 'Stock', grnPo['${e['grnId']}'] ?? '', _v(e['amount']), 0));
     }
     for (final u in _used) {
-      ents.add(
-          make(u, pick(u, ['atmId']), pick(u, ['poNo']), 0, _v(u['amount'])));
+      ents.add(make(
+          u, pick(u, ['atmId']), pick(u, ['poNo']), 0, _v(u['amount'])));
     }
     if (ents.isEmpty) {
       return Padding(
@@ -724,10 +714,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
               foregroundColor: cs.onPrimaryContainer,
               child: Text(b.isEmpty ? '-' : b.substring(0, 1).toUpperCase())),
           title: Row(children: [
-            Expanded(
-                child: Text(b,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700))),
+            Expanded(child: Text(b, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
             Text(_k(sum(all, 8) - sum(all, 9)), style: bold),
           ]),
           subtitle: Text(
@@ -806,8 +793,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         final p = pal(c);
         Widget kv(String k, String v) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
                     width: 110, child: Text(k, style: TextStyle(color: p.mut))),
                 Expanded(child: Text(v.isEmpty ? '-' : v)),
@@ -816,35 +802,36 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ຕູ້ ATM · $id',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              kv('ຊື່ຕູ້ ATM', pick(d, ['atmLocation'])),
-              kv('Group ID', pick(d, ['atmGroupId'])),
-              kv('IP', pick(d, ['atmIpAddr'])),
-              kv('Port', pick(d, ['atmPortNum'])),
-              kv('ATM Version', pick(d, ['atmVersion'])),
-              kv('Serial', pick(d, ['serialAtm'])),
-              const SizedBox(height: 8),
-              if (terms.isEmpty)
-                Text('ບໍ່ມີ Terminal', style: TextStyle(color: p.mut)),
-              for (final t in terms)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: typeThumb(c, pick(t, ['typeImage', 'imageFile']),
-                      size: 52),
-                  title: Text(pick(t, ['barcode']),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text([
-                    pick(t, ['typeName']),
-                    pick(t, ['model']),
-                    pick(t, ['serial'])
-                  ].where((e) => e.isNotEmpty).join(' · ')),
-                ),
-            ]),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ຕູ້ ATM · $id',
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  kv('ຊື່ຕູ້ ATM', pick(d, ['atmLocation'])),
+                  kv('Group ID', pick(d, ['atmGroupId'])),
+                  kv('IP', pick(d, ['atmIpAddr'])),
+                  kv('Port', pick(d, ['atmPortNum'])),
+                  kv('ATM Version', pick(d, ['atmVersion'])),
+                  kv('Serial', pick(d, ['serialAtm'])),
+                  const SizedBox(height: 8),
+                  if (terms.isEmpty)
+                    Text('ບໍ່ມີ Terminal', style: TextStyle(color: p.mut)),
+                  for (final t in terms)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: typeThumb(c, pick(t, ['typeImage', 'imageFile']),
+                          size: 52),
+                      title: Text(pick(t, ['barcode']),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text([
+                        pick(t, ['typeName']),
+                        pick(t, ['model']),
+                        pick(t, ['serial'])
+                      ].where((e) => e.isNotEmpty).join(' · ')),
+                    ),
+                ]),
           ),
         );
       },
@@ -859,8 +846,8 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       grnPo['${x['id']}'] = pick(x, ['poNo']);
     }
     String f(String s) => s.isEmpty ? '-' : s;
-    List<String> make(dynamic x, String atm, String po, double buy, double used,
-        String term) {
+    List<String> make(dynamic x, String atm, String po, double buy,
+        double used, String term) {
       final id = pick(x, ['productId']);
       final inf = _pinfo[id] ?? <String>['', '', '', ''];
       final fl = _pfull[id] ?? <String>['', 'FULL', '', ''];
@@ -912,10 +899,10 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     for (final t in termsOn) {
       final tp = _normPo(pick(t, ['poNo']));
       if (poOk(tp) == false) continue;
-      if (onePo && pick(t, ['fullPart']).toLowerCase().startsWith('monitor')) {
-        continue;
-      }
-      grp.putIfAbsent('$tp|${pick(t, ['fullPart'])}', () => <dynamic>[]).add(t);
+      if (onePo && pick(t, ['fullPart']).toLowerCase().startsWith('monitor')) continue;
+      grp
+          .putIfAbsent('$tp|${pick(t, ['fullPart'])}', () => <dynamic>[])
+          .add(t);
     }
     final shownByKey = <String, int>{};
     var hidden = 0;
@@ -1004,11 +991,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             final u = pe[0];
             final uq = _v(u['qty']).round();
             while ((pe[1] as int) > 0 && left > 0) {
-              final row = make(
-                  u,
-                  pick(u, ['atmId']),
-                  po,
-                  0,
+              final row = make(u, pick(u, ['atmId']), po, 0,
                   _v(u['amount']) / (uq < 1 ? 1 : uq),
                   pick(u, ['terminalBarcode']));
               row[4] = '1';
@@ -1035,11 +1018,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         final uq = _v(u['qty']).round();
         final upo = pick(u, ['poNo']);
         if (poOk(upo) == false) continue;
-        final row = make(
-            u,
-            pick(u, ['atmId']),
-            upo,
-            0,
+        final row = make(u, pick(u, ['atmId']), upo, 0,
             _v(u['amount']) * rem / (uq < 1 ? 1 : uq),
             pick(u, ['terminalBarcode']));
         row[4] = '$rem';
@@ -1105,14 +1084,13 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
           ),
         );
 
-    DataCell cell(String t, {double w = 170, TextStyle? st}) =>
-        DataCell(ConstrainedBox(
+    DataCell cell(String t, {double w = 170, TextStyle? st}) => DataCell(
+        ConstrainedBox(
             constraints: BoxConstraints(maxWidth: w),
             child: Text(t,
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: st)));
 
-    DataCell atmCell(String t) => DataCell(
-        Container(
+    DataCell atmCell(String t) => DataCell(Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
               color:
@@ -1146,14 +1124,13 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       ]));
     }
 
-    DataCell tapPo(DataCell c, String po, [String pid = '']) => DataCell(
-        c.child,
+    DataCell tapPo(DataCell c, String po, [String pid = '']) => DataCell(c.child,
         onTap: (po.isEmpty || po == '-') ? null : () => _openPoPage(po, pid));
 
     DataCell imgCell(String url) {
       const s = 44.0;
-      const ic =
-          SizedBox(width: s, height: s, child: Icon(Icons.build_outlined));
+      const ic = SizedBox(
+          width: s, height: s, child: Icon(Icons.build_outlined));
       if (url.isEmpty) return const DataCell(ic);
       return DataCell(ClipRRect(
         borderRadius: BorderRadius.circular(8),
@@ -1166,7 +1143,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
     }
 
     var rn = 0;
-    final table = Container(
+      final table = Container(
       decoration: BoxDecoration(
           border: Border.all(color: cs.outlineVariant),
           borderRadius: BorderRadius.circular(12)),
@@ -1179,12 +1156,13 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             headingRowHeight: 40,
             dataRowMinHeight: 52,
             dataRowMaxHeight: 60,
-            headingRowColor: WidgetStatePropertyAll(cs.surfaceContainerHighest),
+            headingRowColor:
+                WidgetStatePropertyAll(cs.surfaceContainerHighest),
             columns: [
               for (final h in const [
-                'No',
-                'Image',
-                'Brand',
+                  'No',
+                  'Image',
+                  'Brand',
                 'Model',
                 'Full part',
                 'Part',
@@ -1198,17 +1176,15 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             ],
             rows: [
               for (final r in ents)
-                DataRow(cells: [
-                  cell('${++rn}', w: 44),
-                  imgCell(r[10]),
+                  DataRow(cells: [
+                    cell('${++rn}', w: 44),
+                    imgCell(r[10]),
                   cell(r[0], w: 80),
                   cell(r[1], w: 150),
                   cell(r[2], w: 220),
                   cell(r[3], w: 160),
                   cell(r[4], w: 60, st: bold),
-                  (r[5] == 'Stock' || r[5] == '-')
-                      ? tapPo(atmCell(r[5]), r[7], r.length > 12 ? r[12] : '')
-                      : atmCell(r[5]),
+                  (r[5] == 'Stock' || r[5] == '-') ? tapPo(atmCell(r[5]), r[7], r.length > 12 ? r[12] : '') : atmCell(r[5]),
                   tapPo(termCell(r[11]), r[7], r.length > 12 ? r[12] : ''),
                   tapPo(cell(r[6], w: 130), r[7], r.length > 12 ? r[12] : ''),
                   tapPo(cell(r[7], w: 90), r[7], r.length > 12 ? r[12] : ''),
@@ -1217,7 +1193,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
                   color: WidgetStatePropertyAll(cs.surfaceContainerHighest),
                   cells: [
                     cell(''),
-                    cell(''),
+                      cell(''),
                     cell('Total', w: 80, st: bold),
                     cell(''),
                     cell(''),
@@ -1245,8 +1221,7 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
             cs.onSecondaryContainer),
       ]),
       const SizedBox(height: 12),
-      Text('ລາຍລະອຽດອາໄຫຼ່ · ${ents.length} ແຖວ · ລວມ $allQty ໜ່ວຍ',
-          style: bold),
+      Text('ລາຍລະອຽດອາໄຫຼ່ · ${ents.length} ແຖວ · ລວມ $allQty ໜ່ວຍ', style: bold),
       const SizedBox(height: 8),
       table,
     ]);
@@ -1288,28 +1263,26 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       }
       final data = PriceReportData(
           range: '${_d(_range.start)} - ${_d(_range.end)}',
-          branch:
-              '$branchName · $_cur${_ptype.isEmpty ? '' : ' · $_ptype'}${_selPos.isEmpty ? '' : ' · PO: ${_selPos.map((o) => o.isEmpty ? '-' : o).join(', ')}'}',
+          branch: '$branchName · $_cur${_ptype.isEmpty ? '' : ' · $_ptype'}${_selPos.isEmpty ? '' : ' · PO: ${_selPos.map((o) => o.isEmpty ? '-' : o).join(', ')}'}',
           rows: rows,
           pos: _pos,
           items: _items,
           used: _used,
           imgFor: (x, k) => _imgFor(x, k),
-          termMode: true,
-          cur: _cur,
-          terms: _ptype == 'PARTIAL'
-              ? <dynamic>[]
-              : <dynamic>[
-                  for (final t in _terms)
-                    if (_selPos.isEmpty || _selPos.contains(pick(t, ['poNo'])))
-                      {
-                        ...Map<String, dynamic>.from(t as Map),
-                        'imgUrl': terminalTypeImageUrl(
-                            (_tinfo[pick(t, ['barcode'])] ??
-                                <String>['', ''])[1],
-                            'terminal-types'),
-                      }
-                ]);
+            termMode: true,
+            cur: _cur,
+            terms: _ptype == 'PARTIAL'
+                ? <dynamic>[]
+                : <dynamic>[
+                    for (final t in _terms)
+                      if (_selPos.isEmpty || _selPos.contains(pick(t, ['poNo'])))
+                        {
+                          ...Map<String, dynamic>.from(t as Map),
+                          'imgUrl': terminalTypeImageUrl(
+                              (_tinfo[pick(t, ['barcode'])] ?? <String>['', ''])[1],
+                              'terminal-types'),
+                        }
+                  ]);
       if (kind == 'pdf') {
         await sharePriceReportPdf(data);
       } else {
@@ -1410,8 +1383,9 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           icon: const Icon(Icons.checklist),
-          label: Text(
-              _selPos.isEmpty ? 'PO: ທຸກ PO' : 'PO: ເລືອກ ${_selPos.length}'),
+          label: Text(_selPos.isEmpty
+              ? 'PO: ທຸກ PO'
+              : 'PO: ເລືອກ ${_selPos.length}'),
           onPressed: _pickPos,
         ),
         if (_selPos.isNotEmpty)
