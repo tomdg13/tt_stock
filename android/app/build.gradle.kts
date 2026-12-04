@@ -55,3 +55,7 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    compileOnly(files("libs/classes-2.1.17.jar"))
+}
