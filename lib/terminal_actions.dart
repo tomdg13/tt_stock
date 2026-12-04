@@ -6,7 +6,9 @@ import 'terminal_history.dart';
 import 'main_shell.dart';
 // Terminal info page with "Fix" and "Change terminal" actions.
 // New file: nothing existing is overwritten. Needs mobile_scanner (already in pubspec).
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'withdraw_bill_list.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'api.dart';
@@ -43,7 +45,7 @@ Future<void> openTerminalInfo(
 // 80 = 80mm roll, 58 = 58mm roll.
 const double kRollWmm = 80;
 
-Future<void> printTerminalBarcode(
+Future<void> _printViaDialog(
     BuildContext context, Map<String, dynamic> m) async {
   final bc = pick(m, ['barcode']);
   if (bc.isEmpty) return;
@@ -116,6 +118,74 @@ Future<void> printTerminalBarcode(
         return doc.save();
       },
     );
+  } catch (e) {
+    if (context.mounted) toastMsg(context, '$e');
+  }
+}
+
+const _p10 = MethodChannel('la.ldb/p10printer');
+
+Future<bool> _isP10() async {
+  if (kIsWeb) return false;
+  try {
+    return (await _p10.invokeMethod<bool>('isP10')) == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Auto-print on the Kozen P10 (no dialog); other devices use the print dialog.
+Future<void> printTerminalBarcode(
+    BuildContext context, Map<String, dynamic> m) async {
+  if (!await _isP10()) return _printViaDialog(context, m);
+  final bc = pick(m, ['barcode']);
+  if (bc.isEmpty) return;
+  const mm = bpdf.PdfPageFormat.mm;
+  final rows = <MapEntry<String, String>>[
+    MapEntry('Type', pick(m, ['typeName'])),
+    MapEntry('Model', pick(m, ['model', 'modelName'])),
+    MapEntry('Serial', pick(m, ['serial', 'serialNo', 'serialNumber'])),
+    MapEntry('PO', pick(m, ['poNumber', 'poNo'])),
+    MapEntry('ATM', pick(m, ['atmId'])),
+  ].where((e) => e.value.isNotEmpty).toList();
+  try {
+    final doc = bw.Document();
+    doc.addPage(bw.Page(
+      // 58mm paper = 384 dots
+      pageFormat: const bpdf.PdfPageFormat(48 * mm, 70 * mm, marginAll: 1 * mm),
+      build: (_) => bw.Column(
+          crossAxisAlignment: bw.CrossAxisAlignment.stretch,
+          children: [
+            bw.Center(
+                child: bw.Text('TT STOCK',
+                    style: bw.TextStyle(
+                        fontSize: 11, fontWeight: bw.FontWeight.bold))),
+            bw.SizedBox(height: 3),
+            bw.Center(
+                child: bw.BarcodeWidget(
+                    barcode: bwb.Barcode.code128(),
+                    data: bc,
+                    width: 46 * mm,
+                    height: 16 * mm,
+                    drawText: false)),
+            bw.SizedBox(height: 2),
+            bw.Center(
+                child: bw.Text(bc,
+                    style: bw.TextStyle(
+                        fontSize: 11, fontWeight: bw.FontWeight.bold))),
+            bw.SizedBox(height: 3),
+            for (final r in rows)
+              bw.Text('${r.key}: ${r.value}',
+                  style: const bw.TextStyle(fontSize: 8)),
+          ]),
+    ));
+    final bytes = await doc.save();
+    await for (final page in bp.Printing.raster(bytes, dpi: 203)) {
+      final png = await page.toPng();
+      final r = await _p10.invokeMethod<String>('printImage', {'png': png});
+      if (r != 'ok' && context.mounted) toastMsg(context, 'P10: $r');
+      break;
+    }
   } catch (e) {
     if (context.mounted) toastMsg(context, '$e');
   }
