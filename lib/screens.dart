@@ -1118,7 +1118,7 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
     return Scaffold(
       appBar: AppBar(title: Text('ຕູ້ ATM · $atmId')),
       body: AtmTerminalTree(atmId,
-          key: ValueKey(_rev), onAdd: canAdd ? _addScan : null),
+          key: ValueKey(_rev), onAdd: canAdd ? _addPick : null),
       bottomNavigationBar: Material(
         elevation: 8,
         color: Theme.of(context).colorScheme.surface,
