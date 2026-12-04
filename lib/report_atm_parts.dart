@@ -45,7 +45,6 @@ class _ReportAtmPartsPageState extends State<ReportAtmPartsPage> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   double _v(dynamic v) => double.tryParse('$v') ?? 0;
-  String _n(dynamic v) => _v(v).toStringAsFixed(2);
   String _po(dynamic x) =>
       pick(x, ['poNo']).isEmpty ? 'ບໍ່ມີ PO' : pick(x, ['poNo']);
 

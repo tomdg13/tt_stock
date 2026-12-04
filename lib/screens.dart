@@ -1059,39 +1059,6 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
   }
 
   // terminals currently In Use in this ATM
-  Future<Map<String, dynamic>?> _pickCurrent() async {
-    final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
-    final terms = d is Map && d['terminals'] is List
-        ? asList(d['terminals'])
-        : <Map<String, dynamic>>[];
-    if (!mounted) return null;
-    if (terms.isEmpty) {
-      _snack('ບໍ່ມີ Terminal ໃນຕູ້ນີ້ ໃຫ້ໃຊ້ "ເພີ່ມ" ກ່ອນ');
-      return null;
-    }
-    return showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('ເລືອກ Terminal ທີ່ຈະປ່ຽນອອກ',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          for (final t in terms)
-            ListTile(
-              leading: const Icon(Icons.memory),
-              title: Text(pick(t, ['barcode'])),
-              subtitle: Text([
-                pick(t, ['typeName']),
-                pick(t, ['serial'])
-              ].where((e) => e.isNotEmpty).join(' · ')),
-              onTap: () => Navigator.pop(c, t),
-            ),
-        ]),
-      ),
-    );
-  }
 
   Future<void> _addCode(String? code) async {
     if (code == null || code.trim().isEmpty || !mounted) return;
@@ -1127,7 +1094,6 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
     final m = await _pickTerminal();
     if (m != null) await _addCode(pick(m, ['barcode']));
   }
-
 
   Widget _act(IconData icon, String label, VoidCallback onTap) => Expanded(
         child: InkWell(
@@ -1176,8 +1142,7 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
                   () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) =>
-                              WithdrawBillListPage(atmId: atmId)))),
+                          builder: (_) => WithdrawBillListPage(atmId: atmId)))),
             ]),
           ]),
         ),
@@ -1608,7 +1573,6 @@ class ReportStockPage extends StatelessWidget {
       appBar: AppBar(title: const Text('ລາຍງານສະຕັອກ')),
       body: const Center(child: Text('ກຳລັງພັດທະນາ')));
 }
-
 
 // ------------------------------------------------------------ Stock report
 const String kStockReportEndpoint = '/stock/overview';
