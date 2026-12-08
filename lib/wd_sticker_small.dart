@@ -57,11 +57,20 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
       party('ຈາກ', fromName, fromAddr, fromTel),
       party('ຫາ', toName, toAddr, toTel),
       bw.Text('ລາຍການ', style: st(11)),
-      for (final it in items.take(6))
-        bw.Text(
-            '${(it is Map ? (it['productName'] ?? it['name'] ?? '') : '')}'
-            ' x${(it is Map ? (it['qty'] ?? it['quantity'] ?? '') : '')}',
-            style: st(12)),
+      for (final it in items.take(12))
+        bw.Row(children: [
+          bw.Expanded(
+              child: bw.Text(
+                  '${(it is Map ? (it['productName'] ?? it['name'] ?? it['description'] ?? '') : '')}'
+                      .replaceAll('\\', ' '),
+                  maxLines: 1,
+                  overflow: bw.TextOverflow.clip,
+                  style: st(9))),
+          bw.Text(' x${(it is Map ? (it['qty'] ?? it['quantity'] ?? '') : '')}',
+              style: st(10, b: true)),
+        ]),
+      if (items.length > 12)
+        bw.Text('ແລະອີກ ${items.length - 12} ລາຍການ', style: st(11)),
       bw.SizedBox(height: 4),
       bw.Center(
           child: bw.BarcodeWidget(
