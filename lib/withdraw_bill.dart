@@ -1,4 +1,5 @@
 import 'terminal_actions.dart' show printPdfSmart;
+import 'wd_sticker_small.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -565,6 +566,7 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
           '[WD] sticker built bytes=${bytes.length}, calling printPdfSmart');
       if (!mounted) return;
       await printPdfSmart(context, bytes,
+          p10Builder: () => buildWithdrawalStickerSmall(d, back: back),
           name: '$_name-sticker',
           format: const PdfPageFormat(
               100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));

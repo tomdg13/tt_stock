@@ -189,8 +189,11 @@ Future<void> printTerminalBarcode(
 /// P10: raster the PDF to a 384px-wide image and print at once.
 /// Other devices: normal print dialog.
 Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
-    {required String name, required bpdf.PdfPageFormat format}) async {
+    {required String name,
+    required bpdf.PdfPageFormat format,
+    Future<Uint8List> Function()? p10Builder}) async {
   final p10 = await _isP10();
+  if (p10 && p10Builder != null) bytes = await p10Builder();
   debugPrint('[PRINT] printPdfSmart name=$name bytes=${bytes.length} '
       'fmt=${format.width.toStringAsFixed(0)}x${format.height.toStringAsFixed(0)} isP10=$p10');
   if (p10) {
@@ -200,7 +203,8 @@ Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
       debugPrint('[PRINT] raster dpi=${dpi.toStringAsFixed(1)}');
       await for (final page in bp.Printing.raster(bytes, dpi: dpi)) {
         final png = await page.toPng();
-        debugPrint('[PRINT] png ${page.width}x${page.height} bytes=${png.length}');
+        debugPrint(
+            '[PRINT] png ${page.width}x${page.height} bytes=${png.length}');
         final r = await _p10.invokeMethod<String>('printImage', {'png': png});
         debugPrint('[PRINT] P10 result=$r');
         if (r != 'ok' && context.mounted) toastMsg(context, 'P10: $r');
