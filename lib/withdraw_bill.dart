@@ -1,3 +1,5 @@
+import 'wd_bill_small.dart';
+import 'package:pdf/pdf.dart' as bpdf;
 import 'terminal_actions.dart' show printPdfSmart;
 import 'wd_sticker_small.dart';
 import 'dart:typed_data';
@@ -619,8 +621,13 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
               _busy
                   ? null
                   : () => _run((bytes) async {
-                        await Printing.layoutPdf(
-                            onLayout: (_) async => bytes, name: _name);
+                        if (!mounted) return;
+                        final w = await _withAtm();
+                        if (!mounted) return;
+                        await printPdfSmart(context, bytes,
+                            name: _name,
+                            format: bpdf.PdfPageFormat.a4,
+                            p10Builder: () => buildWithdrawalBillSmall(w));
                       }));
           final shr = PlanNavItem(
               Icons.ios_share,
