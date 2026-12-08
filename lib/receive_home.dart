@@ -921,36 +921,41 @@ class _PoPageState extends State<_PoPage> {
       v.trim().toUpperCase().replaceFirst(RegExp(r'^PO0+'), 'PO');
 
   List<Map<String, dynamic>> _expandUnits(List<Map<String, dynamic>> items) {
-    final po = _normPo(widget.group.po);
+    final gpo = _normPo(widget.group.po);
+    String rowPo(Map<String, dynamic> m) {
+      final r = _normPo(pick(m, ['poNo', 'poNumber']));
+      return r.isEmpty ? gpo : r;
+    }
+
+    final pos = <String>{for (final m in items) rowPo(m)};
     final terms = _terms
-        .where((t) => _normPo(pick(t, ['poNumber', 'poNo'])) == po)
+        .where((t) => pos.contains(_normPo(pick(t, ['poNumber', 'poNo']))))
         .toList();
     terms.sort(_cmpTid);
     final pool = <String, List<Map<String, dynamic>>>{};
     for (final t in terms) {
       pool
-          .putIfAbsent(pick(t, ['typeId']), () => <Map<String, dynamic>>[])
+          .putIfAbsent(
+              '${_normPo(pick(t, ['poNumber', 'poNo']))}|${pick(t, [
+                    'typeId'
+                  ])}',
+              () => <Map<String, dynamic>>[])
           .add(t);
     }
     final order = [...items];
     order.sort((a, b) =>
         num0(pick(a, ['itemId'])).compareTo(num0(pick(b, ['itemId']))));
-    debugPrint('[UNITS] po=$po terms=${terms.length} '
-        'byType=${pool.map((k, v) => MapEntry(k, v.length))}');
     final used = <String, int>{};
     final assign = <String, Map<String, dynamic>>{};
     for (final m in order) {
       final qty = num0(pick(m, ['qtyChange', 'qty', 'quantity', 'delta']));
       final cnt = qty.round() < 1 ? 1 : qty.round();
       final ty = _prodInfo[pick(m, ['productId'])]?['typeId'] ?? '';
-      final list = pool[ty] ?? const <Map<String, dynamic>>[];
-      debugPrint('[UNITS] item=${pick(m, ['itemId'])} '
-          '${pick(m, [
-            'productName'
-          ])} type="$ty" need=$cnt have=${list.length}');
+      final key = '${rowPo(m)}|$ty';
+      final list = pool[key] ?? const <Map<String, dynamic>>[];
       for (var i = 0; i < cnt; i++) {
-        final k = used[ty] ?? 0;
-        used[ty] = k + 1;
+        final k = used[key] ?? 0;
+        used[key] = k + 1;
         if (k < list.length) assign['${pick(m, ['itemId'])}#$i'] = list[k];
       }
     }
