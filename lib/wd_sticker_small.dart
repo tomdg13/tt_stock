@@ -33,10 +33,11 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
   bw.TextStyle st(double s, {bool b = false}) => bw.TextStyle(
       font: b ? bold : reg, fontFallback: [b ? latinBold : latin], fontSize: s);
 
-  bw.Widget party(String label, String name, String tel) =>
+  bw.Widget party(String label, String name, String addr, String tel) =>
       bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.start, children: [
         bw.Text(label, style: st(11)),
         bw.Text(name, style: st(15, b: true)),
+        if (addr.isNotEmpty) bw.Text(addr, style: st(9)),
         if (tel.isNotEmpty) bw.Text(tel, style: st(15, b: true)),
         bw.SizedBox(height: 3),
         bw.Divider(thickness: 0.6, height: 4),
