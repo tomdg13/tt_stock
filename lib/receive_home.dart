@@ -303,11 +303,13 @@ class _PoPage extends StatefulWidget {
   final Future<bool?> Function(Map<String, dynamic>) onItem;
   final String? highlightProductId;
   final int startMode;
+  final bool lockMode;
   const _PoPage(
       {required this.group,
       required this.onItem,
       this.highlightProductId,
-      this.startMode = 0});
+      this.startMode = 0,
+      this.lockMode = false});
   @override
   State<_PoPage> createState() => _PoPageState();
 }
@@ -835,26 +837,27 @@ class _PoPageState extends State<_PoPage> {
         label: const Text('ເພີ່ມສິນຄ້າ'),
       ),
       const Spacer(),
-      SegmentedButton<int>(
-        showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-        segments: const [
-          ButtonSegment<int>(
-              value: 0,
-              icon: Icon(Icons.view_list_outlined),
-              tooltip: 'ລາຍການ'),
-          ButtonSegment<int>(
-              value: 1,
-              icon: Icon(Icons.table_chart_outlined),
-              tooltip: 'ຕາຕະລາງ'),
-          ButtonSegment<int>(
-              value: 2,
-              icon: Icon(Icons.format_list_numbered),
-              tooltip: 'ລາຍລະອຽດ (ແຍກຊິ້ນ)'),
-        ],
-        selected: {_viewMode},
-        onSelectionChanged: (s) => setState(() => _viewMode = s.first),
-      ),
+      if (!widget.lockMode)
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment<int>(
+                value: 0,
+                icon: Icon(Icons.view_list_outlined),
+                tooltip: 'ລາຍການ'),
+            ButtonSegment<int>(
+                value: 1,
+                icon: Icon(Icons.table_chart_outlined),
+                tooltip: 'ຕາຕະລາງ'),
+            ButtonSegment<int>(
+                value: 2,
+                icon: Icon(Icons.format_list_numbered),
+                tooltip: 'ລາຍລະອຽດ (ແຍກຊິ້ນ)'),
+          ],
+          selected: {_viewMode},
+          onSelectionChanged: (s) => setState(() => _viewMode = s.first),
+        ),
     ]);
   }
 
@@ -3279,7 +3282,9 @@ class _AddLinesPageState extends State<_AddLinesPage> {
 
 /// Opens the PO page (items / PO info / documents / Excel / Upload) for one PO number.
 Future<void> openPoByNo(BuildContext context, String poNo,
-    {int startMode = 0, List<String> more = const []}) async {
+    {int startMode = 0,
+    List<String> more = const [],
+    bool lockMode = false}) async {
   if (poNo.isEmpty) return;
   final nav = Navigator.of(context);
   final msg = ScaffoldMessenger.of(context);
@@ -3325,6 +3330,7 @@ Future<void> openPoByNo(BuildContext context, String poNo,
       builder: (_) => _PoPage(
         group: g,
         startMode: startMode,
+        lockMode: lockMode,
         onItem: (m) => nav
             .push<bool>(MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
       ),

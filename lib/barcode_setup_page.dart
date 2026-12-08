@@ -98,8 +98,8 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                           '${g['branch']} · ${g['grn']} · ${g['items']} ລາຍການ',
                           style: TextStyle(color: p.mut)),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () =>
-                          openPoByNo(context, '${g['po']}', startMode: 2),
+                      onTap: () => openPoByNo(context, '${g['po']}',
+                          startMode: 2, lockMode: true),
                     );
                   },
                 ),
@@ -126,7 +126,9 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                           onPressed: () {
                             final l = _sel.toList();
                             openPoByNo(context, l.first,
-                                startMode: 2, more: l.sublist(1));
+                                startMode: 2,
+                                lockMode: true,
+                                more: l.sublist(1));
                           })),
                   const SizedBox(width: 10),
                   Expanded(
