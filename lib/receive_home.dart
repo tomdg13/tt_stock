@@ -935,6 +935,8 @@ class _PoPageState extends State<_PoPage> {
     final order = [...items];
     order.sort((a, b) =>
         num0(pick(a, ['itemId'])).compareTo(num0(pick(b, ['itemId']))));
+    debugPrint('[UNITS] po=$po terms=${terms.length} '
+        'byType=${pool.map((k, v) => MapEntry(k, v.length))}');
     final used = <String, int>{};
     final assign = <String, Map<String, dynamic>>{};
     for (final m in order) {
@@ -942,6 +944,10 @@ class _PoPageState extends State<_PoPage> {
       final cnt = qty.round() < 1 ? 1 : qty.round();
       final ty = _prodInfo[pick(m, ['productId'])]?['typeId'] ?? '';
       final list = pool[ty] ?? const <Map<String, dynamic>>[];
+      debugPrint('[UNITS] item=${pick(m, ['itemId'])} '
+          '${pick(m, [
+            'productName'
+          ])} type="$ty" need=$cnt have=${list.length}');
       for (var i = 0; i < cnt; i++) {
         final k = used[ty] ?? 0;
         used[ty] = k + 1;
