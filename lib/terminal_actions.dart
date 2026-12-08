@@ -199,7 +199,9 @@ Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
   if (p10) {
     try {
       // 58mm paper = 384 dots; 384 / (format width in inches) = dpi
-      final dpi = 384 / (format.width / 72);
+      final pdfW =
+          p10Builder != null ? 48 * bpdf.PdfPageFormat.mm : format.width;
+      final dpi = 384 / (pdfW / 72);
       debugPrint('[PRINT] raster dpi=${dpi.toStringAsFixed(1)}');
       await for (final page in bp.Printing.raster(bytes, dpi: dpi)) {
         final png = await page.toPng();

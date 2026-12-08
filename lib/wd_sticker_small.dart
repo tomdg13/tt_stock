@@ -36,8 +36,8 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
   bw.Widget party(String label, String name, String addr, String tel) =>
       bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.start, children: [
         bw.Text(label, style: st(11)),
-        bw.Text(name, style: st(15, b: true)),
-        if (addr.isNotEmpty) bw.Text(addr, style: st(9)),
+        bw.Text(name, style: st(16, b: true)),
+        if (addr.isNotEmpty) bw.Text(addr, style: st(12)),
         if (tel.isNotEmpty) bw.Text(tel, style: st(15, b: true)),
         bw.SizedBox(height: 3),
         bw.Divider(thickness: 0.6, height: 4),
@@ -45,7 +45,8 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
 
   final doc = bw.Document();
   doc.addPage(bw.Page(
-    pageFormat: const bpdf.PdfPageFormat(48 * mm, 125 * mm, marginAll: 1 * mm),
+    pageFormat:
+        const bpdf.PdfPageFormat(48 * mm, 150 * mm, marginAll: 0.5 * mm),
     build: (_) =>
         bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.stretch, children: [
       bw.Text(no, style: st(17, b: true)),
@@ -64,7 +65,7 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
           child: bw.BarcodeWidget(
               barcode: bwb.Barcode.code128(),
               data: no,
-              width: 44 * mm,
+              width: 47 * mm,
               height: 12 * mm,
               drawText: false)),
     ]),
