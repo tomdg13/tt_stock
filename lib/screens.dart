@@ -572,6 +572,13 @@ class _HomeScreenState extends State<HomeScreen> {
             title: Text('ອອກຈາກລະບົບ', style: TextStyle(color: p.bad)),
             onTap: () => Api.logout(),
           ),
+          if (!kIsWeb)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.power_settings_new),
+              title: const Text('ປິດແອັບ'),
+              onTap: () => SystemNavigator.pop(),
+            ),
         ]),
       ),
     );
