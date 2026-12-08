@@ -37,7 +37,9 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
       bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.start, children: [
         bw.Text(label, style: st(11)),
         bw.Text(name, style: st(16, b: true)),
-        if (addr.isNotEmpty) bw.Text(addr, style: st(12)),
+        if (addr.isNotEmpty)
+          for (final part in addr.split('|'))
+            if (part.trim().isNotEmpty) bw.Text(part.trim(), style: st(12)),
         if (tel.isNotEmpty) bw.Text(tel, style: st(15, b: true)),
         bw.SizedBox(height: 3),
         bw.Divider(thickness: 0.6, height: 4),
