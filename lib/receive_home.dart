@@ -317,6 +317,10 @@ class _PoPage extends StatefulWidget {
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
   late int _viewMode = widget.startMode;
+  String _sortKey = '';
+  bool _sortAsc = true;
+  String _atmFilter = 'all'; // all | stock | mapped
+  String _fq = '';
   List<Map<String, dynamic>> _terms = [];
   Map<String, List<String>> _barcodesById = {};
   Map<String, String> _imgById = {};
@@ -966,7 +970,41 @@ class _PoPageState extends State<_PoPage> {
     return out;
   }
 
-  Widget _itemTable(List<Map<String, dynamic>> items) {
+  Widget _itemTable(List<Map<String, dynamic>> items0) {
+    var items = items0;
+    if (widget.lockMode && _viewMode == 2) {
+      final q = _fq.trim().toLowerCase();
+      items = items0.where((m) {
+        final a = pick(m, ['_atm']);
+        if (_atmFilter == 'stock' && a != 'Stock') return false;
+        if (_atmFilter == 'mapped' && (a == 'Stock' || a == '-' || a.isEmpty)) {
+          return false;
+        }
+        if (q.isEmpty) return true;
+        return [
+          pick(m, ['productName', 'name']),
+          pick(m, ['_terminal']),
+          pick(m, ['_serial']),
+          pick(m, ['_atm']),
+        ].join(' ').toLowerCase().contains(q);
+      }).toList();
+      if (_sortKey.isNotEmpty) {
+        String s(Map<String, dynamic> m) => switch (_sortKey) {
+              'model' => pick(m, ['productName', 'name']),
+              'atm' => pick(m, ['_atm']),
+              'term' => pick(m, ['_terminal']),
+              _ => '',
+            };
+        num nm(Map<String, dynamic> m) => _sortKey == 'price'
+            ? num0(pick(m, ['unitCost']))
+            : num0(pick(m, ['amount']));
+        final numeric = _sortKey == 'price' || _sortKey == 'amt';
+        items.sort((a, b) {
+          final c = numeric ? nm(a).compareTo(nm(b)) : s(a).compareTo(s(b));
+          return _sortAsc ? c : -c;
+        });
+      }
+    }
     final cs = Theme.of(context).colorScheme;
     final p = pal(context);
     final canDel = _viewMode < 2 && Api.can('RECEIVE');
@@ -1009,12 +1047,31 @@ class _PoPageState extends State<_PoPage> {
       );
     }
 
-    Widget head(double w, String t, {bool right = false}) {
+    Widget head(double w, String t, {bool right = false, String? key}) {
+      final canSort = key != null && widget.lockMode && showSn;
+      final arrow = canSort && _sortKey == key ? (_sortAsc ? ' ▲' : ' ▼') : '';
+      final label = Text('$t$arrow',
+          style: TextStyle(
+              fontWeight: FontWeight.w700, fontSize: 13, color: p.mut));
       return cell(
           w,
-          Text(t,
-              style: TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 13, color: p.mut)),
+          canSort
+              ? InkWell(
+                  onTap: () => setState(() {
+                        if (_sortKey == key) {
+                          if (_sortAsc) {
+                            _sortAsc = false;
+                          } else {
+                            _sortKey = '';
+                            _sortAsc = true;
+                          }
+                        } else {
+                          _sortKey = key;
+                          _sortAsc = true;
+                        }
+                      }),
+                  child: label)
+              : label,
           al: right ? Alignment.centerRight : Alignment.centerLeft);
     }
 
@@ -1031,13 +1088,13 @@ class _PoPageState extends State<_PoPage> {
         head(wBrand, 'Brand'),
         head(wModel, 'Model'),
         head(wSub, 'ອາໄຫຼ່ຍ່ອຍ'),
-        head(wFull, 'ອາໄຫຼ່ເຕັມ'),
+        head(wFull, 'ອາໄຫຼ່ເຕັມ', key: 'model'),
         head(wQty, 'ຈຳນວນ', right: true),
-        head(wPrice, 'ລາຄາ', right: true),
-        head(wAmt, 'ລວມ', right: true),
+        head(wPrice, 'ລາຄາ', right: true, key: 'price'),
+        head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (showSn) ...[
-          head(wAtm, 'ATM'),
-          head(wTerm, 'Terminal'),
+          head(wAtm, 'ATM', key: 'atm'),
+          head(wTerm, 'Terminal', key: 'term'),
           head(wSerial, 'Serial / Barcode'),
         ],
         head(wDel, ''),
