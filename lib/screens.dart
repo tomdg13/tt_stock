@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'po_report_page.dart';
 import 'report_atm_parts.dart';
 import 'transfer_home.dart';
@@ -232,6 +233,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ]),
                     ),
+                    if (!kIsWeb)
+                      TextButton.icon(
+                        icon: const Icon(Icons.power_settings_new),
+                        label: const Text('ປິດແອັບ'),
+                        onPressed: () => SystemNavigator.pop(),
+                      ),
                   ]),
             ),
           ),
