@@ -1,3 +1,4 @@
+import 'barcode_setup_page.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'po_report_page.dart';
 import 'report_atm_parts.dart';
@@ -1410,6 +1411,13 @@ class DashMenuScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                     builder: (_) => const WithdrawBillListPage()))),
+      if (Api.can('RECEIVE') || Api.can('REPORT_VIEW'))
+        _DashMenuItem(
+            Icons.qr_code_2,
+            'ຕັ້ງຄ່າ Barcode',
+            Colors.indigo,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const BarcodeSetupPage()))),
     ];
     if (MediaQuery.of(context).size.width <= 0) {
       return const SizedBox.shrink();

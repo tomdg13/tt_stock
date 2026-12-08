@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'receive_home.dart' show openPoByNo;
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Barcode setup: pick a PO, then open it in the per-unit table (Terminal / Serial / Barcode).
+class BarcodeSetupPage extends StatefulWidget {
+  const BarcodeSetupPage({super.key});
+  @override
+  State<BarcodeSetupPage> createState() => _BarcodeSetupPageState();
+}
+
+class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
+  late Future<dynamic> _f =
+      Api.get('/stock/movements?type=purchase_in&limit=5000');
+  final _q = TextEditingController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _groups(dynamic d) {
+    final m = <String, Map<String, dynamic>>{};
+    for (final r in asList(d)) {
+      final po = pick(r, ['poNo', 'poNumber', 'po']);
+      if (po.isEmpty) continue;
+      final g = m.putIfAbsent(
+          po,
+          () => {
+                'po': po,
+                'branch': pick(r, ['branchName']),
+                'grn': pick(r, ['grnNo', 'refNo']),
+                'items': 0,
+                'qty': 0.0,
+              });
+      g['items'] = (g['items'] as int) + 1;
+      g['qty'] =
+          (g['qty'] as double) + num0(pick(r, ['qtyChange', 'qty'])).toDouble();
+    }
+    return m.values.toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pal(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('ຕັ້ງຄ່າ Barcode')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search), hintText: 'ຄົ້ນຫາ PO'),
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<dynamic>(
+            future: _f,
+            builder: (c, s) {
+              if (s.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (s.hasError) return Center(child: Text('${s.error}'));
+              final q = _q.text.trim().toLowerCase();
+              final rows = _groups(s.data)
+                  .where((g) =>
+                      q.isEmpty || '${g['po']}'.toLowerCase().contains(q))
+                  .toList();
+              return RefreshIndicator(
+                onRefresh: () async {
+                  setState(() => _f =
+                      Api.get('/stock/movements?type=purchase_in&limit=5000'));
+                  await _f;
+                },
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (c, i) {
+                    final g = rows[i];
+                    return ListTile(
+                      title: Text('PO ${g['po']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          '${g['branch']} · ${g['grn']} · ${g['items']} ລາຍການ',
+                          style: TextStyle(color: p.mut)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          openPoByNo(context, '${g['po']}', startMode: 2),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+}
