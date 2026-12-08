@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:barcode/barcode.dart' as bwb;
 import 'package:pdf/pdf.dart' as bpdf;
 import 'package:pdf/widgets.dart' as bw;
+import 'package:printing/printing.dart' show PdfGoogleFonts;
 
 /// 48 mm wide sticker for the 58 mm P10 roll. Large Lao text, no addresses.
 Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
@@ -12,6 +13,8 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
       bw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT.ttf'));
   final bold =
       bw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT-Bold.ttf'));
+  final latin = await PdfGoogleFonts.notoSansRegular();
+  final latinBold = await PdfGoogleFonts.notoSansBold();
   final no = g('withdrawNo').isEmpty ? g('id') : g('withdrawNo');
   final d = DateTime.tryParse(g('createdAt'))?.toLocal();
   String t2(int n) => n.toString().padLeft(2, '0');
@@ -25,8 +28,8 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
   final items = w['items'] is List ? (w['items'] as List) : const [];
   const mm = bpdf.PdfPageFormat.mm;
 
-  bw.TextStyle st(double s, {bool b = false}) =>
-      bw.TextStyle(font: b ? bold : reg, fontSize: s);
+  bw.TextStyle st(double s, {bool b = false}) => bw.TextStyle(
+      font: b ? bold : reg, fontFallback: [b ? latinBold : latin], fontSize: s);
 
   bw.Widget party(String label, String name, String tel) =>
       bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.start, children: [
