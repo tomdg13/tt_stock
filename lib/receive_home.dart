@@ -1016,6 +1016,7 @@ class _PoPageState extends State<_PoPage> {
     const wTerm = 120.0;
     const wSerial = 260.0;
     const wAtm = 90.0;
+    const wPo = 90.0;
     final showSn = _viewMode == 2;
     const wSub = 150.0;
     const wFull = 150.0;
@@ -1032,7 +1033,7 @@ class _PoPageState extends State<_PoPage> {
         wQty +
         wPrice +
         wAmt +
-        (showSn ? wAtm + wTerm + wSerial : 0) +
+        (showSn ? wAtm + wTerm + wSerial + wPo : 0) +
         wDel +
         16;
 
@@ -1095,6 +1096,7 @@ class _PoPageState extends State<_PoPage> {
         if (showSn) ...[
           head(wAtm, 'ATM', key: 'atm'),
           head(wTerm, 'Terminal', key: 'term'),
+          head(wPo, 'PO'),
           head(wSerial, 'Serial / Barcode'),
         ],
         head(wDel, ''),
@@ -1212,6 +1214,13 @@ class _PoPageState extends State<_PoPage> {
                       pick(m, ['_terminal']).isEmpty
                           ? '-'
                           : pick(m, ['_terminal']),
+                      style: const TextStyle(fontSize: 13))),
+              cell(
+                  wPo,
+                  Text(
+                      pick(m, ['poNo', 'poNumber']).isEmpty
+                          ? widget.group.po
+                          : pick(m, ['poNo', 'poNumber']),
                       style: const TextStyle(fontSize: 13))),
               cell(
                   wSerial,
