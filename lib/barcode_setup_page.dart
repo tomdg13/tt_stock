@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'receive_home.dart' show openPoByNo;
+import 'terminal_actions.dart' show printTerminalBarcode;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -15,6 +16,8 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
   late Future<dynamic> _f =
       Api.get('/stock/movements?type=purchase_in&limit=5000');
   final _q = TextEditingController();
+  final Set<String> _sel = {};
+  bool _printing = false;
 
   @override
   void dispose() {
@@ -83,7 +86,12 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (c, i) {
                     final g = rows[i];
+                    final po = '${g['po']}';
                     return ListTile(
+                      leading: Checkbox(
+                          value: _sel.contains(po),
+                          onChanged: (v) => setState(() =>
+                              v == true ? _sel.add(po) : _sel.remove(po))),
                       title: Text('PO ${g['po']}',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(
@@ -100,6 +108,66 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
           ),
         ),
       ]),
+      bottomNavigationBar: _sel.isEmpty
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(children: [
+                  Expanded(
+                      child: OutlinedButton(
+                          onPressed: () => setState(_sel.clear),
+                          child: Text('ລ້າງ (${_sel.length})'))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: FilledButton.icon(
+                          icon: const Icon(Icons.print_outlined),
+                          label: Text(
+                              _printing ? 'ກຳລັງພິມ...' : 'ພິມ Barcode ທັງໝົດ'),
+                          onPressed: _printing ? null : _printSel)),
+                ]),
+              ),
+            ),
     );
+  }
+
+  Future<void> _printSel() async {
+    setState(() => _printing = true);
+    try {
+      final d = await Api.get('/terminals?limit=5000');
+      final terms = asList(d)
+          .where((m) => _sel.contains(pick(m, ['poNumber', 'poNo'])))
+          .toList();
+      if (terms.isEmpty) {
+        if (mounted) toastMsg(context, 'ບໍ່ພົບ Terminal ຂອງ PO ທີ່ເລືອກ');
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('ຢືນຢັນ'),
+          content: Text('ພິມ ${terms.length} ສະຕິກເກີ ຈາກ ${_sel.length} PO?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('ຍົກເລີກ')),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('ພິມ')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      for (final m in terms) {
+        if (!mounted) return;
+        await printTerminalBarcode(context, m);
+        await Future.delayed(const Duration(milliseconds: 800));
+      }
+    } catch (e) {
+      if (mounted) toastMsg(context, '$e');
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
   }
 }
