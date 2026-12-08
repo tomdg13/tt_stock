@@ -25,6 +25,8 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
   final toName = back ? from0 : to0;
   final fromTel = back ? g('receiverPhone') : g('senderPhone');
   final toTel = back ? g('senderPhone') : g('receiverPhone');
+  final fromAddr = back ? g('toAddress') : g('fromAddress');
+  final toAddr = back ? g('fromAddress') : g('toAddress');
   final items = w['items'] is List ? (w['items'] as List) : const [];
   const mm = bpdf.PdfPageFormat.mm;
 
@@ -42,14 +44,14 @@ Future<Uint8List> buildWithdrawalStickerSmall(Map<String, dynamic> w,
 
   final doc = bw.Document();
   doc.addPage(bw.Page(
-    pageFormat: const bpdf.PdfPageFormat(48 * mm, 110 * mm, marginAll: 1 * mm),
+    pageFormat: const bpdf.PdfPageFormat(48 * mm, 125 * mm, marginAll: 1 * mm),
     build: (_) =>
         bw.Column(crossAxisAlignment: bw.CrossAxisAlignment.stretch, children: [
       bw.Text(no, style: st(17, b: true)),
       bw.Text('${back ? 'ສົ່ງຄືນ' : 'ສົ່ງໄປ'}   $date', style: st(11)),
       bw.Divider(thickness: 0.6, height: 5),
-      party('ຈາກ', fromName, fromTel),
-      party('ຫາ', toName, toTel),
+      party('ຈາກ', fromName, fromAddr, fromTel),
+      party('ຫາ', toName, toAddr, toTel),
       bw.Text('ລາຍການ', style: st(11)),
       for (final it in items.take(6))
         bw.Text(
