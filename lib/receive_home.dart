@@ -1206,7 +1206,7 @@ class _PoPageState extends State<_PoPage> {
                           tooltip: 'ແມັບ ATM',
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.add_location_alt_outlined,
-                              size: 22),
+                              size: 24, color: Colors.orange),
                           onPressed: () async {
                             await openTerminalInfo(
                                 context,
