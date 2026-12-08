@@ -1128,8 +1128,27 @@ class _PoPageState extends State<_PoPage> {
             if (showSn) ...[
               cell(
                   wAtm,
-                  Text(pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
-                      style: const TextStyle(fontSize: 13))),
+                  (widget.lockMode &&
+                          pick(m, ['_atm']) == 'Stock' &&
+                          pick(m, ['_terminal']).isNotEmpty &&
+                          pick(m, ['_terminal']) != '-')
+                      ? TextButton(
+                          style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(60, 32)),
+                          onPressed: () async {
+                            await openTerminalInfo(
+                                context,
+                                {
+                                  'barcode': pick(m, ['_terminal'])
+                                },
+                                autoMap: true);
+                            await _loadTerms();
+                          },
+                          child: const Text('ແມັບ'))
+                      : Text(
+                          pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
+                          style: const TextStyle(fontSize: 13))),
               cell(
                   wTerm,
                   Text(

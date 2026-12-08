@@ -34,11 +34,12 @@ Map<String, dynamic> activityBody(String barcode, String status,
 /// Open the info page of a terminal (row from GET /terminals).
 Future<void> openTerminalInfo(
         BuildContext context, Map<String, dynamic> terminal,
-        {VoidCallback? onChanged}) =>
+        {VoidCallback? onChanged, bool autoMap = false}) =>
     Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => TerminalInfoPage(terminal, onChanged: onChanged)));
+            builder: (_) => TerminalInfoPage(terminal,
+                onChanged: onChanged, autoMap: autoMap)));
 
 // ------------------------------------------------------------ info page
 // ---- print barcode as POS receipt (roll) ----
@@ -226,7 +227,9 @@ Future<void> printPdfSmart(BuildContext context, Uint8List bytes,
 class TerminalInfoPage extends StatefulWidget {
   final Map<String, dynamic> terminal;
   final VoidCallback? onChanged;
-  const TerminalInfoPage(this.terminal, {super.key, this.onChanged});
+  final bool autoMap;
+  const TerminalInfoPage(this.terminal,
+      {super.key, this.onChanged, this.autoMap = false});
   @override
   State<TerminalInfoPage> createState() => _TerminalInfoPageState();
 }
@@ -235,6 +238,19 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
   String get _barcode => pick(widget.terminal, ['barcode']);
   late Future<dynamic> _f = _load();
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoMap) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          final d = await _f;
+          if (mounted) await _mapAtm(_merged(d));
+        } catch (_) {}
+      });
+    }
+  }
 
   Map<String, dynamic> _atmInfo =
       {}; // ATM that holds the terminal: brand + model (ATM_VERSION)
