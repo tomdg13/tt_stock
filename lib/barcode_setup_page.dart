@@ -139,7 +139,7 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
           .where((m) => _sel.contains(pick(m, ['poNumber', 'poNo'])))
           .toList();
       if (terms.isEmpty) {
-        if (mounted) toastMsg(context, 'ບໍ່ພົບ Terminal ຂອງ PO ທີ່ເລືອກ');
+        if (mounted) _toast(context, 'ບໍ່ພົບ Terminal ຂອງ PO ທີ່ເລືອກ');
         return;
       }
       if (!mounted) return;
@@ -165,9 +165,13 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
         await Future.delayed(const Duration(milliseconds: 800));
       }
     } catch (e) {
-      if (mounted) toastMsg(context, '$e');
+      if (mounted) _toast(context, '$e');
     } finally {
       if (mounted) setState(() => _printing = false);
     }
   }
+}
+
+void _toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }
