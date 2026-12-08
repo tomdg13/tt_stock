@@ -120,6 +120,16 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                           child: Text('ລ້າງ (${_sel.length})'))),
                   const SizedBox(width: 10),
                   Expanded(
+                      child: FilledButton.tonalIcon(
+                          icon: const Icon(Icons.format_list_numbered),
+                          label: const Text('ເບິ່ງລາຍການ'),
+                          onPressed: () {
+                            final l = _sel.toList();
+                            openPoByNo(context, l.first,
+                                startMode: 2, more: l.sublist(1));
+                          })),
+                  const SizedBox(width: 10),
+                  Expanded(
                       child: FilledButton.icon(
                           icon: const Icon(Icons.print_outlined),
                           label: Text(

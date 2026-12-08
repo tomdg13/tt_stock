@@ -3279,14 +3279,17 @@ class _AddLinesPageState extends State<_AddLinesPage> {
 
 /// Opens the PO page (items / PO info / documents / Excel / Upload) for one PO number.
 Future<void> openPoByNo(BuildContext context, String poNo,
-    {int startMode = 0}) async {
+    {int startMode = 0, List<String> more = const []}) async {
   if (poNo.isEmpty) return;
   final nav = Navigator.of(context);
   final msg = ScaffoldMessenger.of(context);
   try {
-    final d = await Api.get(
-        '/stock/movements?type=purchase_in&limit=5000&poNo=${Uri.encodeQueryComponent(poNo)}');
-    final rows = asList(d);
+    Future<dynamic> load(String no) => Api.get(
+        '/stock/movements?type=purchase_in&limit=5000&poNo=${Uri.encodeQueryComponent(no)}');
+    final rows = asList(await load(poNo)).toList();
+    for (final no in more) {
+      rows.addAll(asList(await load(no)));
+    }
     if (rows.isEmpty) {
       msg.showSnackBar(
           SnackBar(content: Text('ບໍ່ພົບລາຍການຮັບເຂົ້າຂອງ PO $poNo')));
@@ -3296,9 +3299,9 @@ Future<void> openPoByNo(BuildContext context, String poNo,
     final day =
         pick(first, ['receiptDate', 'createdAt', 'movementDate', 'date']);
     final g = _PoGroup(
-      label: 'PO $poNo',
+      label: more.isEmpty ? 'PO $poNo' : '${more.length + 1} PO',
       po: poNo,
-      grn: pick(first, ['grnNo', 'refNo']),
+      grn: rows.map((m) => pick(m, ['grnNo', 'refNo'])).toSet().join(', '),
       branch: pick(first, ['branchName', 'branchId']),
       date: day.length >= 10 ? day.substring(0, 10) : day,
     );
