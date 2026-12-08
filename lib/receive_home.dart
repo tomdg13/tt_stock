@@ -1066,6 +1066,11 @@ class _PoPageState extends State<_PoPage> {
       sumQty += qty;
       sumAmt += amt;
       Future<void> open() async {
+        final bc = '${m['_terminal'] ?? ''}';
+        if (widget.lockMode && bc.isNotEmpty && bc != '-') {
+          await openTerminalInfo(context, {'barcode': bc});
+          return;
+        }
         final r = await widget.onItem(m);
         if (r == true && mounted) Navigator.pop(context);
       }
