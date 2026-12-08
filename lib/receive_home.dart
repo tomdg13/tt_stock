@@ -1202,10 +1202,11 @@ class _PoPageState extends State<_PoPage> {
                           pick(m, ['_atm']) == 'Stock' &&
                           pick(m, ['_terminal']).isNotEmpty &&
                           pick(m, ['_terminal']) != '-')
-                      ? TextButton(
-                          style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(60, 32)),
+                      ? IconButton(
+                          tooltip: 'ແມັບ ATM',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.add_location_alt_outlined,
+                              size: 22),
                           onPressed: () async {
                             await openTerminalInfo(
                                 context,
@@ -1214,8 +1215,7 @@ class _PoPageState extends State<_PoPage> {
                                 },
                                 autoMap: true);
                             await _loadTerms();
-                          },
-                          child: const Text('ແມັບ'))
+                          })
                       : Text(
                           pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
                           style: const TextStyle(fontSize: 13))),
