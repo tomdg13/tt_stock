@@ -1,3 +1,4 @@
+import 'terminal_actions.dart' show printPdfSmart;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -560,9 +561,10 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
         if (mounted) setState(() => _d = d);
       }
       final bytes = await buildWithdrawalSticker(d, back: back);
-      debugPrint('[WD] sticker built bytes=${bytes.length}, calling printPdfSmart');
-      await Printing.layoutPdf(
-          onLayout: (_) async => bytes,
+      debugPrint(
+          '[WD] sticker built bytes=${bytes.length}, calling printPdfSmart');
+      if (!mounted) return;
+      await printPdfSmart(context, bytes,
           name: '$_name-sticker',
           format: const PdfPageFormat(
               100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
