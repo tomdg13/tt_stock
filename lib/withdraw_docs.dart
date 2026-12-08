@@ -15,6 +15,7 @@ import 'withdraw_bill.dart' show WithdrawBillPage;
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'price_report_export.dart' show buildWithdrawalSticker;
 import 'terminal_actions.dart' show printPdfSmart;
+import 'wd_sticker_small.dart';
 import 'withdraw_ship.dart';
 
 /// Documents of an approved withdrawal (upload by the branch, check by Head Office).
@@ -1128,6 +1129,8 @@ class _WithdrawDocsPageState extends State<WithdrawDocsPage> {
                   final bytes = await buildWithdrawalSticker(d, back: false);
                   if (!mounted) return;
                   await printPdfSmart(context, bytes,
+                      p10Builder: () =>
+                          buildWithdrawalStickerSmall(d, back: false),
                       name: '${_w['withdrawNo'] ?? _w['id']}-sticker',
                       format: const PdfPageFormat(
                           100 * PdfPageFormat.mm, 150 * PdfPageFormat.mm));
