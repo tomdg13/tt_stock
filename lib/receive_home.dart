@@ -310,7 +310,9 @@ class _PoPage extends StatefulWidget {
       required this.onItem,
       this.highlightProductId,
       this.startMode = 0,
-      this.lockMode = false});
+      this.lockMode = false,
+      this.countLines});
+  final Map<String, dynamic>? countLines;
   @override
   State<_PoPage> createState() => _PoPageState();
 }
@@ -1043,7 +1045,11 @@ class _PoPageState extends State<_PoPage> {
     const wPrice = 84.0;
     const wAmt = 100.0;
     const wDel = 84.0;
+    const wCnt = 80.0;
+    final counts = widget.countLines;
+    final shown = <String>{};
     final tableW = wNo +
+        (counts != null ? wCnt * 2 : 0) +
         wImg +
         wBrand +
         wModel +
@@ -1112,6 +1118,10 @@ class _PoPageState extends State<_PoPage> {
         head(wQty, 'ຈຳນວນ', right: true),
         head(wPrice, 'ລາຄາ', right: true, key: 'price'),
         head(wAmt, 'ລວມ', right: true, key: 'amt'),
+        if (counts != null) ...[
+          head(wCnt, 'ລະບົບ', right: true),
+          head(wCnt, 'ນັບຈິງ', right: true),
+        ],
         if (showSn) ...[
           head(wAtm, 'ATM', key: 'atm'),
           head(wTerm, 'Terminal', key: 'term'),
@@ -1203,6 +1213,23 @@ class _PoPageState extends State<_PoPage> {
                 Text(amt > 0 ? _money(amt) : '-',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 al: Alignment.centerRight),
+            if (counts != null)
+              ...() {
+                // show once per product, on its first row
+                final id = pick(m, ['productId']);
+                final first = shown.add(id);
+                final line = counts[id];
+                String v(String key) => !first
+                    ? ''
+                    : line == null || line[key] == null
+                        ? '-'
+                        : fmtNum(num0('${line[key]}'));
+                return [
+                  for (final key in ['systemQty', 'countedQty'])
+                    cell(wCnt, Text(v(key), style: const TextStyle(fontSize: 13)),
+                        al: Alignment.centerRight),
+                ];
+              }(),
             if (showSn) ...[
               cell(
                   wAtm,
@@ -3426,7 +3453,8 @@ class _AddLinesPageState extends State<_AddLinesPage> {
 Future<void> openPoByNo(BuildContext context, String poNo,
     {int startMode = 0,
     List<String> more = const [],
-    bool lockMode = false}) async {
+    bool lockMode = false,
+    Map<String, dynamic>? countLines}) async {
   if (poNo.isEmpty) return;
   final nav = Navigator.of(context);
   final msg = ScaffoldMessenger.of(context);
@@ -3473,6 +3501,7 @@ Future<void> openPoByNo(BuildContext context, String poNo,
         group: g,
         startMode: startMode,
         lockMode: lockMode,
+        countLines: countLines,
         onItem: (m) => nav
             .push<bool>(MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
       ),
