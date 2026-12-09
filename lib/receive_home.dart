@@ -1284,6 +1284,11 @@ class _PoPageState extends State<_PoPage> {
         head(wNo, '#'),
         // terminal-left
         if (showSn) head(wTerm, 'Terminal', key: 'term'),
+        // atm-po-left
+        if (showSn) ...[
+          head(wAtm, 'ATM', key: 'atm'),
+          head(wPo, 'PO'),
+        ],
         head(wImg, 'ຮູບ'),
         head(wBrand, 'Brand'),
         head(wModel, 'Model'),
@@ -1297,8 +1302,6 @@ class _PoPageState extends State<_PoPage> {
         head(wPrice, 'ລາຄາ', right: true, key: 'price'),
         head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (showSn) ...[
-          head(wAtm, 'ATM', key: 'atm'),
-          head(wPo, 'PO'),
           head(wSerial, 'Serial / Barcode'),
         ],
         head(wDel, ''),
@@ -1415,6 +1418,32 @@ class _PoPageState extends State<_PoPage> {
                           ? '-'
                           : pick(m, ['_terminal']),
                       style: const TextStyle(fontSize: 13))),
+            if (showSn) ...[
+              cell(
+                  wAtm,
+                  (widget.lockMode &&
+                          pick(m, ['_atm']) == 'Stock' &&
+                          pick(m, ['_terminal']).isNotEmpty &&
+                          pick(m, ['_terminal']) != '-')
+                      ? IconButton(
+                          tooltip: 'ແມັບ ATM',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.add_location_alt_outlined,
+                              size: 24, color: Colors.orange),
+                          onPressed: () async {
+                            await openTerminalInfo(
+                                context,
+                                {
+                                  'barcode': pick(m, ['_terminal'])
+                                },
+                                autoMap: true);
+                            await _loadTerms();
+                          })
+                      : Text(
+                          pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
+                          style: const TextStyle(fontSize: 13))),
+              mergedCell(wPo, n - 1, poOf),
+            ],
             gcell(wImg, gShow ? _thumb(m, name) : const SizedBox()),
             gcell(wBrand,
                 !gShow
@@ -1526,30 +1555,6 @@ class _PoPageState extends State<_PoPage> {
                     : const SizedBox(),
                 al: Alignment.centerRight),
             if (showSn) ...[
-              cell(
-                  wAtm,
-                  (widget.lockMode &&
-                          pick(m, ['_atm']) == 'Stock' &&
-                          pick(m, ['_terminal']).isNotEmpty &&
-                          pick(m, ['_terminal']) != '-')
-                      ? IconButton(
-                          tooltip: 'ແມັບ ATM',
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.add_location_alt_outlined,
-                              size: 24, color: Colors.orange),
-                          onPressed: () async {
-                            await openTerminalInfo(
-                                context,
-                                {
-                                  'barcode': pick(m, ['_terminal'])
-                                },
-                                autoMap: true);
-                            await _loadTerms();
-                          })
-                      : Text(
-                          pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
-                          style: const TextStyle(fontSize: 13))),
-              mergedCell(wPo, n - 1, poOf),
               mergedCell(wSerial, n - 1, snOf),
             ],
             SizedBox(
@@ -1585,7 +1590,7 @@ class _PoPageState extends State<_PoPage> {
                 wModel +
                 wSub +
                 wFull +
-                (showSn ? wTerm : 0) +
+                (showSn ? wTerm + wAtm + wPo : 0) +
                 (counts != null ? wCnt * 2 : 0),
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
         cell(
