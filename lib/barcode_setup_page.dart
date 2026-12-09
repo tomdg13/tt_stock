@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'po_count_compare.dart';
 import 'receive_home.dart' show openPoByNo;
-import 'terminal_actions.dart' show printTerminalBarcode;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -18,7 +17,6 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
       Api.get('/stock/movements?type=purchase_in&limit=5000');
   final _q = TextEditingController();
   final Set<String> _sel = {};
-  bool _printing = false;
 
   @override
   void dispose() {
@@ -137,60 +135,9 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                           icon: const Icon(Icons.fact_check_outlined),
                           label: const Text('ທຽບກັບການນັບ'),
                           onPressed: () => openPoCountCompare(context, _sel))),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: FilledButton.icon(
-                          icon: const Icon(Icons.print_outlined),
-                          label: Text(
-                              _printing ? 'ກຳລັງພິມ...' : 'ພິມ Barcode ທັງໝົດ'),
-                          onPressed: _printing ? null : _printSel)),
                 ]),
               ),
             ),
     );
   }
-
-  Future<void> _printSel() async {
-    setState(() => _printing = true);
-    try {
-      final d = await Api.get('/terminals?limit=5000');
-      final terms = asList(d)
-          .where((m) => _sel.contains(pick(m, ['poNumber', 'poNo'])))
-          .toList();
-      if (terms.isEmpty) {
-        if (mounted) _toast(context, 'ບໍ່ພົບ Terminal ຂອງ PO ທີ່ເລືອກ');
-        return;
-      }
-      if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('ຢືນຢັນ'),
-          content: Text('ພິມ ${terms.length} ສະຕິກເກີ ຈາກ ${_sel.length} PO?'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('ຍົກເລີກ')),
-            FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('ພິມ')),
-          ],
-        ),
-      );
-      if (ok != true) return;
-      for (final m in terms) {
-        if (!mounted) return;
-        await printTerminalBarcode(context, m);
-        await Future.delayed(const Duration(milliseconds: 800));
-      }
-    } catch (e) {
-      if (mounted) _toast(context, '$e');
-    } finally {
-      if (mounted) setState(() => _printing = false);
-    }
-  }
-}
-
-void _toast(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }

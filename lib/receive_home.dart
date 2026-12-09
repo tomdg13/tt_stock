@@ -571,6 +571,8 @@ class _PoPageState extends State<_PoPage> {
       });
       final images = <XlImage>[];
       final heights = <int, double>{};
+      final counts = widget.countLines;
+      final xlShown = <String>{};
       final rows = <List<Object>>[
         <Object>[
           '#',
@@ -582,6 +584,7 @@ class _PoPageState extends State<_PoPage> {
           'ຈຳນວນ',
           'ລາຄາ',
           'ລວມ',
+          if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
           'ATM',
           'Terminal',
           'PO',
@@ -622,6 +625,18 @@ class _PoPageState extends State<_PoPage> {
           1,
           num0(pick(m, ['unitCost'])),
           num0(pick(m, ['unitCost'])),
+          if (counts != null)
+            ...() {
+              final id = pick(m, ['productId']);
+              final first = xlShown.add(id);
+              final line = counts[id];
+              Object v(String key) => !first
+                  ? ''
+                  : line == null || line[key] == null
+                      ? '-'
+                      : num0('${line[key]}');
+              return [v('systemQty'), v('countedQty')];
+            }(),
           atm.isEmpty ? '-' : atm,
           term.isEmpty ? '-' : term,
           pick(m, ['poNo', 'poNumber']).isEmpty
@@ -639,7 +654,11 @@ class _PoPageState extends State<_PoPage> {
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
         boldRows: {0},
-        widths: [6, 14, 10, 22, 30, 38, 8, 12, 12, 12, 20, 10, 44],
+        widths: [
+          6, 14, 10, 22, 30, 38, 8, 12, 12,
+          if (counts != null) ...[10, 10],
+          12, 20, 10, 44
+        ],
         images: images,
         rowHeights: heights,
       );
