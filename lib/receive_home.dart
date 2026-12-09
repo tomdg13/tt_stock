@@ -1,4 +1,5 @@
-import 'dart:math' as rnd;\nimport 'dart:ui' show PointerDeviceKind;
+import 'dart:math' as rnd;
+import 'dart:ui' show PointerDeviceKind;
 import 'terminal_actions.dart' show openTerminalInfo;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
