@@ -1959,6 +1959,7 @@ class _ItemPageState extends State<_ItemPage> {
       if (mounted) {
         setState(() {
           _units = out;
+          _hasType = (typeOf[pick(widget.item, ['productId'])] ?? '').isNotEmpty;
           _mapLoading = false;
         });
       }
@@ -1969,6 +1970,7 @@ class _ItemPageState extends State<_ItemPage> {
   }
 
   bool _genBusy = false;
+  bool _hasType = false;
 
   String _genBc(String code) {
     final r = rnd.Random.secure();
@@ -2077,6 +2079,7 @@ class _ItemPageState extends State<_ItemPage> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           if (_mapLoading == false &&
+              _hasType &&
               Api.can('ATM_MANAGE') &&
               _units.where((u) => (u['barcode'] ?? '-') == '-').length > 1)
             Align(
@@ -2100,7 +2103,7 @@ class _ItemPageState extends State<_ItemPage> {
               (u['barcode'] ?? '-') == '-'
                   ? Row(children: [
                       Expanded(child: _row('-', u['atm'] ?? '-')),
-                      if (Api.can('ATM_MANAGE'))
+                      if (_hasType && Api.can('ATM_MANAGE'))
                         TextButton.icon(
                           onPressed: _genBusy ? null : () => _genBarcodes(1),
                           icon: const Icon(Icons.qr_code_2, size: 18),
