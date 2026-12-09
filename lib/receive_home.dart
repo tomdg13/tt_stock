@@ -1198,13 +1198,13 @@ class _PoPageState extends State<_PoPage> {
         head(wModel, 'Model'),
         head(wSub, 'ອາໄຫຼ່ຍ່ອຍ'),
         head(wFull, 'ອາໄຫຼ່ເຕັມ', key: 'model'),
-        head(wQty, 'ຈຳນວນ', right: true),
-        head(wPrice, 'ລາຄາ', right: true, key: 'price'),
-        head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (counts != null) ...[
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ລະບົບ'))),
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ນັບຈິງ'))),
         ],
+        head(wQty, 'ຈຳນວນ', right: true),
+        head(wPrice, 'ລາຄາ', right: true, key: 'price'),
+        head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (showSn) ...[
           head(wAtm, 'ATM', key: 'atm'),
           head(wTerm, 'Terminal', key: 'term'),
@@ -1214,6 +1214,15 @@ class _PoPageState extends State<_PoPage> {
         head(wDel, ''),
       ]),
     );
+
+    // grouped by product, in order of first appearance
+    if (counts != null && _sortKey.isEmpty) {
+      final byId = <String, List<Map<String, dynamic>>>{};
+      for (final m in items) {
+        byId.putIfAbsent(pick(m, ['productId']), () => []).add(m);
+      }
+      items = [for (final g in byId.values) ...g];
+    }
 
     double sumQty = 0;
     double sumAmt = 0;
@@ -1288,14 +1297,6 @@ class _PoPageState extends State<_PoPage> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: nameStyle)),
-            cell(wQty, Text(fmtNum(qty)), al: Alignment.centerRight),
-            cell(wPrice, Text(cost > 0 ? _money(cost) : '-'),
-                al: Alignment.centerRight),
-            cell(
-                wAmt,
-                Text(amt > 0 ? _money(amt) : '-',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                al: Alignment.centerRight),
             if (counts != null)
               ...() {
                 final id = pick(m, ['productId']);
@@ -1352,6 +1353,14 @@ class _PoPageState extends State<_PoPage> {
                     ),
                 ];
               }(),
+            cell(wQty, Text(fmtNum(qty)), al: Alignment.centerRight),
+            cell(wPrice, Text(cost > 0 ? _money(cost) : '-'),
+                al: Alignment.centerRight),
+            cell(
+                wAmt,
+                Text(amt > 0 ? _money(amt) : '-',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                al: Alignment.centerRight),
             if (showSn) ...[
               cell(
                   wAtm,
@@ -1424,7 +1433,14 @@ class _PoPageState extends State<_PoPage> {
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children: [
-        cell(wNo + wImg + wSub + wFull,
+        cell(
+            wNo +
+                wImg +
+                wBrand +
+                wModel +
+                wSub +
+                wFull +
+                (counts != null ? wCnt * 2 : 0),
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
         cell(
             wQty,
