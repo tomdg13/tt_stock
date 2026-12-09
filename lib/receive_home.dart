@@ -1,4 +1,4 @@
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:math' as rnd;\nimport 'dart:ui' show PointerDeviceKind;
 import 'terminal_actions.dart' show openTerminalInfo;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
@@ -1967,6 +1967,102 @@ class _ItemPageState extends State<_ItemPage> {
     }
   }
 
+  bool _genBusy = false;
+
+  String _genBc(String code) {
+    final r = rnd.Random.secure();
+    final b = StringBuffer();
+    for (var i = 0; i < 8; i++) {
+      b.write(r.nextInt(10));
+    }
+    return '$code-${b.toString()}';
+  }
+
+  Future<void> _genBarcodes(int count) async {
+    if (_genBusy) return;
+    final po = pick(widget.item, ['poNo']);
+    final pid = pick(widget.item, ['productId']);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('ສ້າງ Barcode'),
+        content: Text('ສ້າງ Terminal ໃໝ່ $count ອັນ ສຳລັບ PO $po'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('ສ້າງ')),
+        ],
+      ),
+    );
+    if (go == null || go == false || mounted == false) return;
+    setState(() => _genBusy = true);
+    final msg = ScaffoldMessenger.of(context);
+    var made = 0;
+    try {
+      if (pid.isEmpty) throw Exception('ບໍ່ພົບ product');
+      var typeId = '';
+      var typeCode = '';
+      var modelId = '';
+      final pd = await Api.get('/products/${Uri.encodeComponent(pid)}');
+      if (pd is Map) {
+        final m = Map<String, dynamic>.from(pd);
+        typeId = pick(m, ['typeId']);
+        typeCode = pick(m, ['typeCode']).toUpperCase();
+        final ids = m['modelIds'];
+        if (ids is List && ids.length == 1) modelId = '${ids.first}';
+      }
+      if (typeId.isNotEmpty && typeCode.isEmpty) {
+        final td = await Api.get('/terminal-types');
+        for (final e in asList(td)) {
+          final tm = Map<String, dynamic>.from(e);
+          if (pick(tm, ['typeId', 'id']) == typeId) {
+            typeCode = pick(tm, ['code']).toUpperCase();
+          }
+        }
+      }
+      if (typeId.isEmpty || typeCode.isEmpty) {
+        throw Exception('ບໍ່ພົບປະເພດ (type) ຂອງ product');
+      }
+      for (var n = 0; n < count; n++) {
+        var bc = _genBc(typeCode);
+        var created = false;
+        Object? lastErr;
+        for (var i = 0; i < 5 && created == false; i++) {
+          try {
+            await Api.post('/terminals', {
+              'barcode': bc,
+              'typeId': typeId,
+              if (modelId.isNotEmpty) 'modelId': modelId,
+              'poNumber': po,
+              'remark': 'PO $po',
+            });
+            created = true;
+          } catch (e) {
+            lastErr = e;
+            if ('$e'.toLowerCase().contains('exists')) {
+              bc = _genBc(typeCode);
+            } else {
+              break;
+            }
+          }
+        }
+        if (created == false) {
+          throw lastErr ?? Exception('ສ້າງ Terminal ບໍ່ສຳເລັດ');
+        }
+        made++;
+      }
+      msg.showSnackBar(SnackBar(content: Text('ສ້າງແລ້ວ $made ອັນ')));
+    } catch (e) {
+      msg.showSnackBar(SnackBar(content: Text('ສ້າງແລ້ວ $made ອັນ · $e')));
+    } finally {
+      if (mounted) setState(() => _genBusy = false);
+    }
+    if (mounted) await _loadMapping();
+  }
+
   Widget _mapCard() {
     final p = pal(context);
     final inAtm = _units
@@ -1979,6 +2075,21 @@ class _ItemPageState extends State<_ItemPage> {
           Text('ATM ທີ່ແມັບ ($inAtm / ${_units.length})',
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
+          if (_mapLoading == false &&
+              Api.can('ATM_MANAGE') &&
+              _units.where((u) => (u['barcode'] ?? '-') == '-').length > 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _genBusy
+                    ? null
+                    : () => _genBarcodes(_units
+                        .where((u) => (u['barcode'] ?? '-') == '-')
+                        .length),
+                icon: const Icon(Icons.auto_awesome, size: 18),
+                label: const Text('ສ້າງທັງໝົດ'),
+              ),
+            ),
           if (_mapLoading)
             const LinearProgressIndicator()
           else if (_units.isEmpty)
@@ -1986,7 +2097,15 @@ class _ItemPageState extends State<_ItemPage> {
           else
             for (final u in _units)
               (u['barcode'] ?? '-') == '-'
-                  ? _row('-', u['atm'] ?? '-')
+                  ? Row(children: [
+                      Expanded(child: _row('-', u['atm'] ?? '-')),
+                      if (Api.can('ATM_MANAGE'))
+                        TextButton.icon(
+                          onPressed: _genBusy ? null : () => _genBarcodes(1),
+                          icon: const Icon(Icons.qr_code_2, size: 18),
+                          label: const Text('ສ້າງ Barcode'),
+                        ),
+                    ])
                   : InkWell(
                       onTap: () =>
                           openTerminalInfo(context, {'barcode': u['barcode']!}),
