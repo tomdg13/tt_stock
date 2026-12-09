@@ -15,6 +15,7 @@ import 'product_images.dart' show productImageUrl;
 import 'crud.dart' show openEdit;
 import 'specs.dart' show crudSpec;
 import 'widgets.dart';
+import 'count_compare.dart';
 
 String _s(num n) => n % 1 == 0 ? n.toInt().toString() : n.toString();
 
@@ -63,6 +64,7 @@ class _StockCountPageState extends State<StockCountPage> {
   List<Map<String, dynamic>> _audits = [];
   bool _busy = true;
   String? _err;
+  final Set<String> _sel = {};
 
   @override
   void initState() {
@@ -112,6 +114,28 @@ class _StockCountPageState extends State<StockCountPage> {
               onPressed: _busy ? null : _load),
         ],
       ),
+      bottomNavigationBar: _sel.isEmpty
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  OutlinedButton(
+                      onPressed: () => setState(_sel.clear),
+                      child: Text('ລ້າງ (${_sel.length})')),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                        onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    CountComparePage(ids: _sel.toList()))),
+                        child: const Text('ເບິ່ງລາຍງານ')),
+                  ),
+                ]),
+              ),
+            ),
       floatingActionButton: FloatingActionButton.extended(
           onPressed: _create,
           icon: const Icon(Icons.add),
@@ -146,6 +170,11 @@ class _StockCountPageState extends State<StockCountPage> {
     final col = _statusColor(status);
     return ListTile(
       onTap: () => _open(a),
+      leading: Checkbox(
+          value: _sel.contains('${a['id']}'),
+          onChanged: (v) => setState(() => v == true
+              ? _sel.add('${a['id']}')
+              : _sel.remove('${a['id']}'))),
       title: Text('${a['countNo'] ?? ''}'),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${a['branchName'] ?? ''}  •  ${_day(a['createdAt'])}'),
