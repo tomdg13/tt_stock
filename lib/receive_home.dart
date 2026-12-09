@@ -634,105 +634,130 @@ class _PoPageState extends State<_PoPage> {
       });
       final images = <XlImage>[];
       final heights = <int, double>{};
+      // xlMatch: same order and grouping as the screen
       final counts = widget.countLines;
-      final xlShown = <String>{};
+      final nc = counts != null ? 2 : 0;
+      final iQty = 9 + nc;
+      final iSer = 12 + nc;
+      final list = <Map<String, dynamic>>[];
+      if (counts != null) {
+        final by = <String, List<Map<String, dynamic>>>{};
+        for (final m in units) {
+          by.putIfAbsent(pick(m, ['productId']), () => []).add(m);
+        }
+        for (final gl in by.values) {
+          list.addAll(gl);
+        }
+      } else {
+        list.addAll(units);
+      }
       final rows = <List<Object>>[
         <Object>[
           '#',
+          'Terminal',
+          'ATM',
+          'PO',
           'ຮູບ',
           'Brand',
           'Model',
           'ອາໄຫຼ່ຍ່ອຍ',
           'ອາໄຫຼ່ເຕັມ',
+          if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
           'ຈຳນວນ',
           'ລາຄາ',
           'ລວມ',
-          if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
-          'ATM',
-          'Terminal',
-          'PO',
           'Serial / Barcode'
         ],
       ];
+      final merges = <String>[];
+      String colL(int c) => String.fromCharCode(65 + c);
+      String poOf(Map<String, dynamic> x) => pick(x, ['poNo', 'poNumber']).isEmpty
+          ? g.po
+          : pick(x, ['poNo', 'poNumber']);
+      String serOf(Map<String, dynamic> x) =>
+          pick(x, ['_serial']).isEmpty ? '-' : pick(x, ['_serial']);
       var n = 0;
-      for (final m in units) {
-        n++;
-        final name = pick(m, ['productName', 'name', 'productId']);
-        final pinfo =
-            _prodInfo[pick(m, ['productId'])] ?? const <String, String>{};
+      var s0 = 0;
+      while (s0 < list.length) {
+        var e0 = s0;
+        while (e0 + 1 < list.length &&
+            pick(list[e0 + 1], ['productId']) ==
+                pick(list[s0], ['productId'])) {
+          e0++;
+        }
+        final first = list[s0];
+        final id = pick(first, ['productId']);
+        final name = pick(first, ['productName', 'name', 'productId']);
+        final pinfo = _prodInfo[id] ?? const <String, String>{};
         final isPartial = pinfo['type'] == 'PARTIAL';
         final parentName =
             isPartial ? (_prodInfo[pinfo['parent'] ?? '']?['name'] ?? '') : '';
-        final atm = pick(m, ['_atm']);
-        final term = pick(m, ['_terminal']);
-        final ser = pick(m, ['_serial']);
-        final tu = urlFor(m);
+        final size = e0 - s0 + 1;
+        var sumAmt = 0.0;
+        var poAll = true;
+        var serAll = true;
+        for (var k = s0; k <= e0; k++) {
+          final x = list[k];
+          final xa = pick(x, ['amount']);
+          sumAmt += xa.isNotEmpty
+              ? num0(xa).toDouble()
+              : num0(pick(x, ['unitCost'])).toDouble();
+          if (poOf(x) != poOf(first)) poAll = false;
+          if (serOf(x) != serOf(first)) serAll = false;
+        }
+        final line = counts?[id];
+        Object cv(String key) => line == null || line[key] == null
+            ? '-'
+            : num0('${line[key]}');
+        final tu = urlFor(first);
         final th = thumbs[tu];
         if (th != null) {
           images.add(XlImage(
               row: rows.length,
-              col: 1,
+              col: 4,
               key: tu,
               bytes: th.bytes,
               w: th.w,
               h: th.h));
-          heights[rows.length] = 40.0;
         }
-        rows.add(<Object>[
-          n,
-          '',
-          pinfo['brand'] ?? '',
-          pinfo['model'] ?? '',
-          isPartial ? name : '-',
-          isPartial ? (parentName.isEmpty ? name : parentName) : name,
-          if (counts != null)
-            ...() {
-              final id = pick(m, ['productId']);
-              final first = xlShown.add(id);
-              final line = counts[id];
-              Object v(String key) => !first
-                  ? ''
-                  : line == null || line[key] == null
-                      ? '-'
-                      : num0('${line[key]}');
-              return [v('systemQty'), v('countedQty')];
-            }(),
-          1,
-          num0(pick(m, ['unitCost'])),
-          num0(pick(m, ['unitCost'])),
-          atm.isEmpty ? '-' : atm,
-          term.isEmpty ? '-' : term,
-          pick(m, ['poNo', 'poNumber']).isEmpty
-              ? g.po
-              : pick(m, ['poNo', 'poNumber']),
-          ser.isEmpty ? '-' : ser,
-        ]);
-      }
-      // merge consecutive rows of the same product (excel row = index+1)
-      final merges = <String>[];
-      String colL(int c) => String.fromCharCode(65 + c);
-      final mergeCols = <int>[
-        1,
-        2,
-        3,
-        4,
-        5,
-        if (counts != null) ...[6, 7],
-      ];
-      var s = 0;
-      while (s < units.length) {
-        var e = s;
-        while (e + 1 < units.length &&
-            pick(units[e + 1], ['productId']) ==
-                pick(units[s], ['productId'])) {
-          e++;
+        for (var k = s0; k <= e0; k++) {
+          final m = list[k];
+          final top = k == s0;
+          final atm = pick(m, ['_atm']);
+          final term = pick(m, ['_terminal']);
+          n++;
+          rows.add(<Object>[
+            n,
+            term.isEmpty ? '-' : term,
+            atm.isEmpty ? '-' : atm,
+            top || !poAll ? poOf(m) : '',
+            '',
+            top ? (pinfo['brand'] ?? '') : '',
+            top ? (pinfo['model'] ?? '') : '',
+            top ? (isPartial ? name : '-') : '',
+            top ? (isPartial ? (parentName.isEmpty ? name : parentName) : name) : '',
+            if (counts != null) ...[top ? cv('systemQty') : '', top ? cv('countedQty') : ''],
+            top ? size : '',
+            top ? num0(pick(first, ['unitCost'])) : '',
+            top ? sumAmt : '',
+            top || !serAll ? serOf(m) : '',
+          ]);
+          heights[rows.length - 1] = 40.0;
         }
-        if (e > s) {
-          for (final c in mergeCols) {
-            merges.add('${colL(c)}${s + 2}:${colL(c)}${e + 2}');
+        if (e0 > s0) {
+          final r1 = rows.length - size + 1;
+          final r2 = rows.length;
+          for (final c in <int>[
+            4, 5, 6, 7, 8,
+            if (counts != null) ...[9, 10],
+            iQty, iQty + 1, iQty + 2,
+            if (poAll) 3,
+            if (serAll) iSer,
+          ]) {
+            merges.add('${colL(c)}$r1:${colL(c)}$r2');
           }
         }
-        s = e + 1;
+        s0 = e0 + 1;
       }
       final safe = g.po.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
       final tn = DateTime.now();
@@ -742,26 +767,18 @@ class _PoPageState extends State<_PoPage> {
       await sharePoXlsx(
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
-        boldRows: {0},
         widths: [
-          6,
-          14,
-          10,
-          22,
-          30,
-          38,
+          6, 20, 12, 10, 14, 10, 22, 30, 38,
           if (counts != null) ...[10, 10],
-          8,
-          12,
-          12,
-          12,
-          20,
-          10,
-          44
+          8, 12, 12, 44
         ],
         images: images,
         rowHeights: heights,
         merges: merges,
+        tableRows: {for (var r = 0; r < rows.length; r++) r: r == 0 ? 2 : 1},
+        tableCols: rows[0].length,
+        leftCols: {6, 7, 8, iSer},
+        boldCols: {iQty + 2},
       );
     } catch (e) {
       debugPrint('[PO] export units excel failed: $e');
