@@ -1373,6 +1373,29 @@ class _PoPageState extends State<_PoPage> {
               : num0(pick(x, ['unitCost'])).toDouble();
         }
       }
+      // rows of the same part: show the shared cells once, centred
+      var gFrom = n - 1;
+      var gTo = n - 1;
+      if (widget.lockMode && showSn) {
+        while (gFrom > 0 && pick(items[gFrom - 1], ['productId']) == gid) {
+          gFrom--;
+        }
+        while (gTo + 1 < items.length &&
+            pick(items[gTo + 1], ['productId']) == gid) {
+          gTo++;
+        }
+      }
+      final gSize = gTo - gFrom + 1;
+      final gShow = gSize > 1 ? n - 1 == gFrom + gSize ~/ 2 : isFirstInGroup;
+      final gShift = gSize > 1 && gSize.isEven ? -32.0 : 0.0;
+      Widget gcell(double w, Widget child,
+              {Alignment al = Alignment.centerLeft}) =>
+          cell(
+              w,
+              gShift == 0
+                  ? child
+                  : Transform.translate(offset: Offset(0, gShift), child: child),
+              al: al);
       rows.add(InkWell(
         onTap: open,
         child: Container(
@@ -1392,10 +1415,9 @@ class _PoPageState extends State<_PoPage> {
                           ? '-'
                           : pick(m, ['_terminal']),
                       style: const TextStyle(fontSize: 13))),
-            cell(wImg, isFirstInGroup ? _thumb(m, name) : const SizedBox()),
-            cell(
-                wBrand,
-                !isFirstInGroup
+            gcell(wImg, gShow ? _thumb(m, name) : const SizedBox()),
+            gcell(wBrand,
+                !gShow
                     ? const SizedBox()
                     : Text(
                         (pinfo['brand'] ?? '').isEmpty
@@ -1403,9 +1425,8 @@ class _PoPageState extends State<_PoPage> {
                             : (pinfo['brand'] ?? ''),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis)),
-            cell(
-                wModel,
-                !isFirstInGroup
+            gcell(wModel,
+                !gShow
                     ? const SizedBox()
                     : Text(
                         (pinfo['model'] ?? '').isEmpty
@@ -1414,17 +1435,15 @@ class _PoPageState extends State<_PoPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13))),
-            cell(
-                wSub,
-                !isFirstInGroup
+            gcell(wSub,
+                !gShow
                     ? const SizedBox()
                     : Text(subText,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle)),
-            cell(
-                wFull,
-                !isFirstInGroup
+            gcell(wFull,
+                !gShow
                     ? const SizedBox()
                     : Text(fullText,
                         maxLines: 2,
@@ -1486,22 +1505,19 @@ class _PoPageState extends State<_PoPage> {
                     ),
                 ];
               }(),
-            cell(
-                wQty,
-                isFirstInGroup
+            gcell(wQty,
+                gShow
                     ? Text(fmtNum((widget.lockMode && showSn ? groupQty : qty)
                         .toDouble()))
                     : const SizedBox(),
                 al: Alignment.centerRight),
-            cell(
-                wPrice,
-                isFirstInGroup
+            gcell(wPrice,
+                gShow
                     ? Text(cost > 0 ? _money(cost) : '-')
                     : const SizedBox(),
                 al: Alignment.centerRight),
-            cell(
-                wAmt,
-                isFirstInGroup
+            gcell(wAmt,
+                gShow
                     ? Text(
                         (widget.lockMode && showSn ? groupAmt : amt) > 0
                             ? _money(widget.lockMode && showSn ? groupAmt : amt)
