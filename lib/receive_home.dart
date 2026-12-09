@@ -1293,6 +1293,12 @@ class _PoPageState extends State<_PoPage> {
       }
 
       const nameStyle = TextStyle(fontWeight: FontWeight.w600);
+      final gid = pick(m, ['productId']);
+      final merge = widget.lockMode && showSn;
+      final isFirstInGroup =
+          !merge || n == 1 || pick(items[n - 2], ['productId']) != gid;
+      final isLastInGroup =
+          !merge || n >= items.length || pick(items[n], ['productId']) != gid;
       rows.add(InkWell(
         onTap: open,
         child: Container(
@@ -1300,40 +1306,49 @@ class _PoPageState extends State<_PoPage> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: _isHl(m) ? cs.tertiaryContainer : null,
-            border: Border(bottom: BorderSide(color: p.bd)),
+            border:
+                isLastInGroup ? Border(bottom: BorderSide(color: p.bd)) : null,
           ),
           child: Row(children: [
             cell(wNo, Text('$n')),
-            cell(wImg, _thumb(m, name)),
+            cell(wImg, isFirstInGroup ? _thumb(m, name) : const SizedBox()),
             cell(
                 wBrand,
-                Text(
-                    (pinfo['brand'] ?? '').isEmpty
-                        ? '-'
-                        : (pinfo['brand'] ?? ''),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis)),
+                !isFirstInGroup
+                    ? const SizedBox()
+                    : Text(
+                        (pinfo['brand'] ?? '').isEmpty
+                            ? '-'
+                            : (pinfo['brand'] ?? ''),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis)),
             cell(
                 wModel,
-                Text(
-                    (pinfo['model'] ?? '').isEmpty
-                        ? '-'
-                        : (pinfo['model'] ?? ''),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13))),
+                !isFirstInGroup
+                    ? const SizedBox()
+                    : Text(
+                        (pinfo['model'] ?? '').isEmpty
+                            ? '-'
+                            : (pinfo['model'] ?? ''),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13))),
             cell(
                 wSub,
-                Text(subText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: nameStyle)),
+                !isFirstInGroup
+                    ? const SizedBox()
+                    : Text(subText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: nameStyle)),
             cell(
                 wFull,
-                Text(fullText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: nameStyle)),
+                !isFirstInGroup
+                    ? const SizedBox()
+                    : Text(fullText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: nameStyle)),
             if (counts != null)
               ...() {
                 final id = pick(m, ['productId']);
