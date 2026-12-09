@@ -85,6 +85,7 @@ Future<void> sharePoXlsx({
   int tableCols = 0,
   Set<int> leftCols = const {2},
   Set<int> boldCols = const {},
+  List<String> merges = const [],
 }) async {
   final pics = images.isNotEmpty;
   debugPrint(
@@ -149,6 +150,13 @@ Future<void> sharePoXlsx({
     sb.write('</row>');
   }
   sb.write('</sheetData>');
+  if (merges.isNotEmpty) {
+    sb.write('<mergeCells count="${merges.length}">');
+    for (final m in merges) {
+      sb.write('<mergeCell ref="$m"/>');
+    }
+    sb.write('</mergeCells>');
+  }
   if (pageHeader != null || pageFooter != null) {
     sb.write(
         '<pageMargins left="0.4" right="0.4" top="0.9" bottom="0.9" header="0.4" footer="0.4"/>');

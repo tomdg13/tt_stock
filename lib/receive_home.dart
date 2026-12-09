@@ -587,8 +587,7 @@ class _PoPageState extends State<_PoPage> {
           pick(m, ['_serial']),
           po.isEmpty ? g.po : po,
         ]);
-        final image =
-            _imgById[id] ?? _imgByName[name.toLowerCase()] ?? '';
+        final image = _imgById[id] ?? _imgByName[name.toLowerCase()] ?? '';
         imgs.add(productImageUrl(image));
         if (counts != null) {
           final first = done.add(id);
@@ -645,10 +644,10 @@ class _PoPageState extends State<_PoPage> {
           'Model',
           'ອາໄຫຼ່ຍ່ອຍ',
           'ອາໄຫຼ່ເຕັມ',
+          if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
           'ຈຳນວນ',
           'ລາຄາ',
           'ລວມ',
-          if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
           'ATM',
           'Terminal',
           'PO',
@@ -686,9 +685,6 @@ class _PoPageState extends State<_PoPage> {
           pinfo['model'] ?? '',
           isPartial ? name : '-',
           isPartial ? (parentName.isEmpty ? name : parentName) : name,
-          1,
-          num0(pick(m, ['unitCost'])),
-          num0(pick(m, ['unitCost'])),
           if (counts != null)
             ...() {
               final id = pick(m, ['productId']);
@@ -701,6 +697,9 @@ class _PoPageState extends State<_PoPage> {
                       : num0('${line[key]}');
               return [v('systemQty'), v('countedQty')];
             }(),
+          1,
+          num0(pick(m, ['unitCost'])),
+          num0(pick(m, ['unitCost'])),
           atm.isEmpty ? '-' : atm,
           term.isEmpty ? '-' : term,
           pick(m, ['poNo', 'poNumber']).isEmpty
@@ -708,6 +707,32 @@ class _PoPageState extends State<_PoPage> {
               : pick(m, ['poNo', 'poNumber']),
           ser.isEmpty ? '-' : ser,
         ]);
+      }
+      // merge consecutive rows of the same product (excel row = index+1)
+      final merges = <String>[];
+      String colL(int c) => String.fromCharCode(65 + c);
+      final mergeCols = <int>[
+        1,
+        2,
+        3,
+        4,
+        5,
+        if (counts != null) ...[6, 7],
+      ];
+      var s = 0;
+      while (s < units.length) {
+        var e = s;
+        while (e + 1 < units.length &&
+            pick(units[e + 1], ['productId']) ==
+                pick(units[s], ['productId'])) {
+          e++;
+        }
+        if (e > s) {
+          for (final c in mergeCols) {
+            merges.add('${colL(c)}${s + 2}:${colL(c)}${e + 2}');
+          }
+        }
+        s = e + 1;
       }
       final safe = g.po.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
       final tn = DateTime.now();
@@ -719,12 +744,24 @@ class _PoPageState extends State<_PoPage> {
         rows: rows,
         boldRows: {0},
         widths: [
-          6, 14, 10, 22, 30, 38, 8, 12, 12,
+          6,
+          14,
+          10,
+          22,
+          30,
+          38,
           if (counts != null) ...[10, 10],
-          12, 20, 10, 44
+          8,
+          12,
+          12,
+          12,
+          20,
+          10,
+          44
         ],
         images: images,
         rowHeights: heights,
+        merges: merges,
       );
     } catch (e) {
       debugPrint('[PO] export units excel failed: $e');
@@ -1313,8 +1350,8 @@ class _PoPageState extends State<_PoPage> {
                   to++;
                 }
                 if (n - 1 == from) shown.add('$id@$from');
-                final first = !shown.any(
-                    (k) => k.startsWith('$id@') && k != '$id@$from');
+                final first =
+                    !shown.any((k) => k.startsWith('$id@') && k != '$id@$from');
                 final size = to - from + 1;
                 final isMid = n - 1 == from + size ~/ 2;
                 final line = counts[id];
