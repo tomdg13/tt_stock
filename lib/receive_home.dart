@@ -2036,6 +2036,32 @@ class _ItemPageState extends State<_ItemPage> {
     );
   }
 
+  Widget _poLinkRow(Map<String, dynamic> m) {
+    final p = pal(context);
+    final po = pick(m, ['poNo']);
+    if (po.isEmpty) return _row('PO', po);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 130, child: Text('PO', style: TextStyle(color: p.mut))),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: () => openPoByNo(context, po,
+                  highlightProductId: pick(m, ['productId'])),
+              child: Text(po,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _row(String k, String v) {
     final p = pal(context);
     return Padding(
@@ -2071,7 +2097,7 @@ class _ItemPageState extends State<_ItemPage> {
                               _row('ສິນຄ້າ', name),
                               _row('ຈຳນວນ', qty.isEmpty ? '' : '+$qty'),
                               _row('ສາຂາ', pick(m, ['branchName', 'branchId'])),
-                              _row('PO', pick(m, ['poNo'])),
+                              _poLinkRow(m),
                               _row('ເລກ GRN', pick(m, ['refNo', 'grnNo'])),
                               _row('ປະເພດ', pick(m, ['movementType', 'type'])),
                               _row('ວັນທີ', _ymd(d)),
@@ -3760,6 +3786,7 @@ Future<void> openPoByNo(BuildContext context, String poNo,
     {int startMode = 0,
     List<String> more = const [],
     bool lockMode = false,
+    String? highlightProductId,
     Map<String, dynamic>? countLines}) async {
   if (poNo.isEmpty) return;
   final nav = Navigator.of(context);
@@ -3807,6 +3834,7 @@ Future<void> openPoByNo(BuildContext context, String poNo,
         group: g,
         startMode: startMode,
         lockMode: lockMode,
+        highlightProductId: highlightProductId,
         countLines: countLines,
         onItem: (m) => nav
             .push<bool>(MaterialPageRoute(builder: (_) => _ItemPage(item: m))),
