@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'terminal_actions.dart' show openTerminalInfo;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
@@ -317,6 +318,7 @@ class _PoPage extends StatefulWidget {
 class _PoPageState extends State<_PoPage> {
   int _tab = 0;
   late int _viewMode = widget.startMode;
+  final ScrollController _hScroll = ScrollController();
   String _sortKey = '';
   bool _sortAsc = true;
   String _atmFilter = 'all'; // all | stock | mapped
@@ -1283,14 +1285,27 @@ class _PoPageState extends State<_PoPage> {
       ]),
     ));
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: tableW,
-        child: Column(children: [
-          header,
-          Expanded(child: ListView(children: rows)),
-        ]),
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      }),
+      child: Scrollbar(
+        controller: _hScroll,
+        thumbVisibility: true,
+        notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+        child: SingleChildScrollView(
+          controller: _hScroll,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: tableW,
+            child: Column(children: [
+              header,
+              Expanded(child: ListView(children: rows)),
+            ]),
+          ),
+        ),
       ),
     );
   }
