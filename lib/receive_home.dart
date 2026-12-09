@@ -655,8 +655,8 @@ class _PoPageState extends State<_PoPage> {
         <Object>[
           '#',
           'Terminal',
-          'ATM',
           'PO',
+          'ATM',
           'ຮູບ',
           'Brand',
           'Model',
@@ -729,8 +729,8 @@ class _PoPageState extends State<_PoPage> {
           rows.add(<Object>[
             n,
             term.isEmpty ? '-' : term,
-            atm.isEmpty ? '-' : atm,
             top || !poAll ? poOf(m) : '',
+            atm.isEmpty ? '-' : atm,
             '',
             top ? (pinfo['brand'] ?? '') : '',
             top ? (pinfo['model'] ?? '') : '',
@@ -751,7 +751,7 @@ class _PoPageState extends State<_PoPage> {
             4, 5, 6, 7, 8,
             if (counts != null) ...[9, 10],
             iQty, iQty + 1, iQty + 2,
-            if (poAll) 3,
+            if (poAll) 2,
             if (serAll) iSer,
           ]) {
             merges.add('${colL(c)}$r1:${colL(c)}$r2');
@@ -1303,9 +1303,12 @@ class _PoPageState extends State<_PoPage> {
         if (showSn) head(wTerm, 'Terminal', key: 'term'),
         // atm-po-left
         if (showSn) ...[
-          head(wAtm, 'ATM', key: 'atm'),
           head(wPo, 'PO'),
+          // atm-after-po
+          head(wAtm, 'ATM', key: 'atm'),
         ],
+        // edit-after-po
+        head(wDel, ''),
         head(wImg, 'ຮູບ'),
         head(wBrand, 'Brand'),
         head(wModel, 'Model'),
@@ -1321,8 +1324,7 @@ class _PoPageState extends State<_PoPage> {
         if (showSn) ...[
           head(wSerial, 'Serial / Barcode'),
         ],
-        head(wDel, ''),
-      ]),
+        ]),
     );
 
     // grouped by product, in order of first appearance
@@ -1436,6 +1438,7 @@ class _PoPageState extends State<_PoPage> {
                           : pick(m, ['_terminal']),
                       style: const TextStyle(fontSize: 13))),
             if (showSn) ...[
+              mergedCell(wPo, n - 1, poOf),
               cell(
                   wAtm,
                   (widget.lockMode &&
@@ -1459,8 +1462,25 @@ class _PoPageState extends State<_PoPage> {
                       : Text(
                           pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
                           style: const TextStyle(fontSize: 13))),
-              mergedCell(wPo, n - 1, poOf),
             ],
+            SizedBox(
+              width: wDel,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (Api.can('PRODUCT_MANAGE'))
+                  IconButton(
+                      tooltip: 'ແກ້ໄຂສິນຄ້າ',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      onPressed: () => _editProduct(m)),
+                if (canDel)
+                  IconButton(
+                      tooltip: 'ລຶບລາຍການ',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.delete_outline,
+                          size: 20, color: Colors.red.shade300),
+                      onPressed: () => _removeLine(m)),
+              ]),
+            ),
             gcell(wImg, gShow ? _thumb(m, name) : const SizedBox()),
             gcell(wBrand,
                 !gShow
@@ -1574,25 +1594,7 @@ class _PoPageState extends State<_PoPage> {
             if (showSn) ...[
               mergedCell(wSerial, n - 1, snOf),
             ],
-            SizedBox(
-              width: wDel,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (Api.can('PRODUCT_MANAGE'))
-                  IconButton(
-                      tooltip: 'ແກ້ໄຂສິນຄ້າ',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () => _editProduct(m)),
-                if (canDel)
-                  IconButton(
-                      tooltip: 'ລຶບລາຍການ',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.delete_outline,
-                          size: 20, color: Colors.red.shade300),
-                      onPressed: () => _removeLine(m)),
-              ]),
-            ),
-          ]),
+            ]),
         ),
       ));
     }
@@ -1607,6 +1609,7 @@ class _PoPageState extends State<_PoPage> {
                 wModel +
                 wSub +
                 wFull +
+                wDel +
                 (showSn ? wTerm + wAtm + wPo : 0) +
                 (counts != null ? wCnt * 2 : 0),
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
