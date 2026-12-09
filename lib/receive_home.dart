@@ -637,8 +637,8 @@ class _PoPageState extends State<_PoPage> {
       // xlMatch: same order and grouping as the screen
       final counts = widget.countLines;
       final nc = counts != null ? 2 : 0;
-      final iQty = 9 + nc;
-      final iSer = 12 + nc;
+      final iQty = 10 + nc;
+      const iSer = 9;
       final list = <Map<String, dynamic>>[];
       if (counts != null) {
         final by = <String, List<Map<String, dynamic>>>{};
@@ -662,11 +662,11 @@ class _PoPageState extends State<_PoPage> {
           'Model',
           'ອາໄຫຼ່ຍ່ອຍ',
           'ອາໄຫຼ່ເຕັມ',
+          'Serial / Barcode',
           if (counts != null) ...['ລະບົບ', 'ນັບຈິງ'],
           'ຈຳນວນ',
           'ລາຄາ',
-          'ລວມ',
-          'Serial / Barcode'
+          'ລວມ'
         ],
       ];
       final merges = <String>[];
@@ -736,11 +736,11 @@ class _PoPageState extends State<_PoPage> {
             top ? (pinfo['model'] ?? '') : '',
             top ? (isPartial ? name : '-') : '',
             top ? (isPartial ? (parentName.isEmpty ? name : parentName) : name) : '',
+            top || !serAll ? serOf(m) : '',
             if (counts != null) ...[top ? cv('systemQty') : '', top ? cv('countedQty') : ''],
             top ? size : '',
             top ? num0(pick(first, ['unitCost'])) : '',
             top ? sumAmt : '',
-            top || !serAll ? serOf(m) : '',
           ]);
           heights[rows.length - 1] = 40.0;
         }
@@ -749,7 +749,7 @@ class _PoPageState extends State<_PoPage> {
           final r2 = rows.length;
           for (final c in <int>[
             4, 5, 6, 7, 8,
-            if (counts != null) ...[9, 10],
+            if (counts != null) ...[10, 11],
             iQty, iQty + 1, iQty + 2,
             if (poAll) 2,
             if (serAll) iSer,
@@ -768,9 +768,9 @@ class _PoPageState extends State<_PoPage> {
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
         widths: [
-          6, 20, 12, 10, 14, 10, 22, 30, 38,
+          6, 20, 10, 12, 14, 10, 22, 30, 38, 44,
           if (counts != null) ...[10, 10],
-          8, 12, 12, 44
+          8, 12, 12
         ],
         images: images,
         rowHeights: heights,
@@ -1314,6 +1314,8 @@ class _PoPageState extends State<_PoPage> {
         head(wModel, 'Model'),
         head(wSub, 'ອາໄຫຼ່ຍ່ອຍ'),
         head(wFull, 'ອາໄຫຼ່ເຕັມ', key: 'model'),
+        // serial-left
+        if (showSn) head(wSerial, 'Serial / Barcode'),
         if (counts != null) ...[
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ລະບົບ'))),
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ນັບຈິງ'))),
@@ -1321,9 +1323,6 @@ class _PoPageState extends State<_PoPage> {
         head(wQty, 'ຈຳນວນ', right: true),
         head(wPrice, 'ລາຄາ', right: true, key: 'price'),
         head(wAmt, 'ລວມ', right: true, key: 'amt'),
-        if (showSn) ...[
-          head(wSerial, 'Serial / Barcode'),
-        ],
         ]),
     );
 
@@ -1515,6 +1514,7 @@ class _PoPageState extends State<_PoPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle)),
+            if (showSn) mergedCell(wSerial, n - 1, snOf),
             if (counts != null)
               ...() {
                 final id = pick(m, ['productId']);
@@ -1591,9 +1591,6 @@ class _PoPageState extends State<_PoPage> {
                         style: const TextStyle(fontWeight: FontWeight.w700))
                     : const SizedBox(),
                 al: Alignment.centerRight),
-            if (showSn) ...[
-              mergedCell(wSerial, n - 1, snOf),
-            ],
             ]),
         ),
       ));
@@ -1610,7 +1607,7 @@ class _PoPageState extends State<_PoPage> {
                 wSub +
                 wFull +
                 wDel +
-                (showSn ? wTerm + wAtm + wPo : 0) +
+                (showSn ? wTerm + wAtm + wPo + wSerial : 0) +
                 (counts != null ? wCnt * 2 : 0),
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
         cell(
