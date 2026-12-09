@@ -3309,8 +3309,15 @@ Future<Map<String, _PoThumb>> _poThumbs(Set<String> urls) async {
   final out = <String, _PoThumb>{};
   await Future.wait(urls.map((u) async {
     try {
-      final res =
-          await http.get(Uri.parse(u)).timeout(const Duration(seconds: 15));
+      final res = await http
+          .get(Uri.parse(u),
+              headers: Api.token == null
+                  ? <String, String>{}
+                  : {'Authorization': 'Bearer ${Api.token}'})
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) {
+        debugPrint('[PO] image HTTP ${res.statusCode} $u');
+      }
       if (res.statusCode == 200) {
         final r = await compute(_poMakeThumb, res.bodyBytes);
         if (r != null) {
