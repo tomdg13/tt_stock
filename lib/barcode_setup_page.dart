@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'po_count_compare.dart';
 import 'receive_home.dart' show openPoByNo;
 import 'terminal_actions.dart' show printTerminalBarcode;
 import 'theme.dart';
@@ -130,6 +131,12 @@ class _BarcodeSetupPageState extends State<BarcodeSetupPage> {
                                 lockMode: true,
                                 more: l.sublist(1));
                           })),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: FilledButton.tonalIcon(
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: const Text('ທຽບກັບການນັບ'),
+                          onPressed: () => openPoCountCompare(context, _sel))),
                   const SizedBox(width: 10),
                   Expanded(
                       child: FilledButton.icon(
