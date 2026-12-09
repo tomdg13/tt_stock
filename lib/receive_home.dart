@@ -1911,10 +1911,12 @@ class _ItemPageState extends State<_ItemPage> {
         items.add(Map<String, dynamic>.from(e));
       }
       final typeOf = <String, String>{};
+      final partOf = <String, String>{};
       final pd = await Api.get('/products?limit=200');
       for (final e in asList(pd)) {
         final m = Map<String, dynamic>.from(e);
         typeOf[pick(m, ['id', 'productId'])] = pick(m, ['typeId']);
+        partOf[pick(m, ['id', 'productId'])] = pick(m, ['partType']).toUpperCase();
       }
       final td = await Api.get('/terminals?limit=5000');
       final key = _itemPoKey(po);
@@ -1959,7 +1961,7 @@ class _ItemPageState extends State<_ItemPage> {
       if (mounted) {
         setState(() {
           _units = out;
-          _hasType = (typeOf[pick(widget.item, ['productId'])] ?? '').isNotEmpty;
+          _hasType = ((partOf[pick(widget.item, ['productId'])] ?? '') == 'PARTIAL') == false;
           _mapLoading = false;
         });
       }
