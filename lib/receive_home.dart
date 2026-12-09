@@ -1291,29 +1291,42 @@ class _PoPageState extends State<_PoPage> {
       ]),
     ));
 
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-      }),
-      child: Scrollbar(
-        controller: _hScroll,
-        thumbVisibility: true,
-        notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
-        child: SingleChildScrollView(
+    return LayoutBuilder(builder: (context, c) {
+      // fit to screen; below 70% keep horizontal scroll
+      final k = (c.maxWidth / tableW).clamp(0.7, 1.0).toDouble();
+      return ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+        }),
+        child: Scrollbar(
           controller: _hScroll,
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: tableW,
-            child: Column(children: [
-              header,
-              Expanded(child: ListView(children: rows)),
-            ]),
+          thumbVisibility: true,
+          notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+            controller: _hScroll,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: tableW * k,
+              height: c.maxHeight,
+              child: FittedBox(
+                fit: BoxFit.fill,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: tableW,
+                  height: c.maxHeight / k,
+                  child: Column(children: [
+                    header,
+                    Expanded(child: ListView(children: rows)),
+                  ]),
+                ),
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   @override
