@@ -1193,6 +1193,58 @@ class _PoPageState extends State<_PoPage> {
       );
     }
 
+    Widget mergedCell(
+        double w, int idx, String Function(Map<String, dynamic>) val) {
+      final id = pick(items[idx], ['productId']);
+      bool same(int j) =>
+          j >= 0 && j < items.length && pick(items[j], ['productId']) == id;
+      var from = idx;
+      var to = idx;
+      while (same(from - 1)) {
+        from--;
+      }
+      while (same(to + 1)) {
+        to++;
+      }
+      final v = val(items[idx]);
+      var allSame = true;
+      for (var j = from; j <= to; j++) {
+        if (val(items[j]) != v) {
+          allSame = false;
+          break;
+        }
+      }
+      final txt = Text(v,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13));
+      if (counts == null || !allSame || to == from) return cell(w, txt);
+      final size = to - from + 1;
+      final isMid = idx == from + size ~/ 2;
+      return SizedBox(
+        width: w,
+        height: 64,
+        child: Stack(clipBehavior: Clip.none, children: [
+          if (isMid)
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(0, size.isEven ? -32 : 0),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                        padding: const EdgeInsets.only(right: 8), child: txt)),
+              ),
+            ),
+        ]),
+      );
+    }
+
+    String poOf(Map<String, dynamic> x) => pick(x, ['poNo', 'poNumber']).isEmpty
+        ? widget.group.po
+        : pick(x, ['poNo', 'poNumber']);
+    String snOf(Map<String, dynamic> x) =>
+        pick(x, ['_serial']).isEmpty ? '-' : pick(x, ['_serial']);
+
     Widget head(double w, String t, {bool right = false, String? key}) {
       final canSort = key != null && widget.lockMode && showSn;
       final arrow = canSort && _sortKey == key ? (_sortAsc ? ' ▲' : ' ▼') : '';
@@ -1230,21 +1282,22 @@ class _PoPageState extends State<_PoPage> {
       ),
       child: Row(children: [
         head(wNo, '#'),
+        // terminal-left
+        if (showSn) head(wTerm, 'Terminal', key: 'term'),
         head(wImg, 'ຮູບ'),
         head(wBrand, 'Brand'),
         head(wModel, 'Model'),
         head(wSub, 'ອາໄຫຼ່ຍ່ອຍ'),
         head(wFull, 'ອາໄຫຼ່ເຕັມ', key: 'model'),
-        head(wQty, 'ຈຳນວນ', right: true),
-        head(wPrice, 'ລາຄາ', right: true, key: 'price'),
-        head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (counts != null) ...[
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ລະບົບ'))),
           SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ນັບຈິງ'))),
         ],
+        head(wQty, 'ຈຳນວນ', right: true),
+        head(wPrice, 'ລາຄາ', right: true, key: 'price'),
+        head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (showSn) ...[
           head(wAtm, 'ATM', key: 'atm'),
-          head(wTerm, 'Terminal', key: 'term'),
           head(wPo, 'PO'),
           head(wSerial, 'Serial / Barcode'),
         ],
@@ -1299,6 +1352,27 @@ class _PoPageState extends State<_PoPage> {
           !merge || n == 1 || pick(items[n - 2], ['productId']) != gid;
       final isLastInGroup =
           !merge || n >= items.length || pick(items[n], ['productId']) != gid;
+      var groupQty = 1;
+      double groupAmt = amt;
+      if (widget.lockMode && showSn) {
+        var a = n - 1, b = n - 1;
+        while (a > 0 && pick(items[a - 1], ['productId']) == gid) {
+          a--;
+        }
+        while (
+            b + 1 < items.length && pick(items[b + 1], ['productId']) == gid) {
+          b++;
+        }
+        groupQty = b - a + 1;
+        groupAmt = 0;
+        for (var k = a; k <= b; k++) {
+          final x = items[k];
+          final xa = pick(x, ['amount']);
+          groupAmt += xa.isNotEmpty
+              ? num0(xa).toDouble()
+              : num0(pick(x, ['unitCost'])).toDouble();
+        }
+      }
       rows.add(InkWell(
         onTap: open,
         child: Container(
@@ -1311,6 +1385,13 @@ class _PoPageState extends State<_PoPage> {
           ),
           child: Row(children: [
             cell(wNo, Text('$n')),
+            if (showSn) cell(
+                  wTerm,
+                  Text(
+                      pick(m, ['_terminal']).isEmpty
+                          ? '-'
+                          : pick(m, ['_terminal']),
+                      style: const TextStyle(fontSize: 13))),
             cell(wImg, isFirstInGroup ? _thumb(m, name) : const SizedBox()),
             cell(
                 wBrand,
@@ -1349,14 +1430,6 @@ class _PoPageState extends State<_PoPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle)),
-            cell(wQty, Text(fmtNum(qty)), al: Alignment.centerRight),
-            cell(wPrice, Text(cost > 0 ? _money(cost) : '-'),
-                al: Alignment.centerRight),
-            cell(
-                wAmt,
-                Text(amt > 0 ? _money(amt) : '-',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                al: Alignment.centerRight),
             if (counts != null)
               ...() {
                 final id = pick(m, ['productId']);
@@ -1413,6 +1486,29 @@ class _PoPageState extends State<_PoPage> {
                     ),
                 ];
               }(),
+            cell(
+                wQty,
+                isFirstInGroup
+                    ? Text(fmtNum((widget.lockMode && showSn ? groupQty : qty)
+                        .toDouble()))
+                    : const SizedBox(),
+                al: Alignment.centerRight),
+            cell(
+                wPrice,
+                isFirstInGroup
+                    ? Text(cost > 0 ? _money(cost) : '-')
+                    : const SizedBox(),
+                al: Alignment.centerRight),
+            cell(
+                wAmt,
+                isFirstInGroup
+                    ? Text(
+                        (widget.lockMode && showSn ? groupAmt : amt) > 0
+                            ? _money(widget.lockMode && showSn ? groupAmt : amt)
+                            : '-',
+                        style: const TextStyle(fontWeight: FontWeight.w700))
+                    : const SizedBox(),
+                al: Alignment.centerRight),
             if (showSn) ...[
               cell(
                   wAtm,
@@ -1437,27 +1533,8 @@ class _PoPageState extends State<_PoPage> {
                       : Text(
                           pick(m, ['_atm']).isEmpty ? '-' : pick(m, ['_atm']),
                           style: const TextStyle(fontSize: 13))),
-              cell(
-                  wTerm,
-                  Text(
-                      pick(m, ['_terminal']).isEmpty
-                          ? '-'
-                          : pick(m, ['_terminal']),
-                      style: const TextStyle(fontSize: 13))),
-              cell(
-                  wPo,
-                  Text(
-                      pick(m, ['poNo', 'poNumber']).isEmpty
-                          ? widget.group.po
-                          : pick(m, ['poNo', 'poNumber']),
-                      style: const TextStyle(fontSize: 13))),
-              cell(
-                  wSerial,
-                  Text(
-                      pick(m, ['_serial']).isEmpty ? '-' : pick(m, ['_serial']),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13))),
+              mergedCell(wPo, n - 1, poOf),
+              mergedCell(wSerial, n - 1, snOf),
             ],
             SizedBox(
               width: wDel,
@@ -1492,6 +1569,7 @@ class _PoPageState extends State<_PoPage> {
                 wModel +
                 wSub +
                 wFull +
+                (showSn ? wTerm : 0) +
                 (counts != null ? wCnt * 2 : 0),
             const Text('ລວມ', style: TextStyle(fontWeight: FontWeight.w800))),
         cell(
