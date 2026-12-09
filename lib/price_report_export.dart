@@ -1426,6 +1426,7 @@ Future<void> shareUnitsPdf({
   required String fileLabel,
   required List<List<String>> rows,
   required List<String> imgUrls,
+  List<List<String>>? counts,
 }) async {
   final thumbs = await _loadThumbs(<String>{
     for (final u in imgUrls)
@@ -1443,7 +1444,7 @@ Future<void> shareUnitsPdf({
   await _prepLao(all);
   await _renderLao(title, 14, true);
 
-  const heads = [
+  final heads = [
     'No',
     'Image',
     'Brand',
@@ -1451,6 +1452,7 @@ Future<void> shareUnitsPdf({
     'Full part',
     'Part',
     'Amount',
+    if (counts != null) ...['System', 'Counted'],
     'ATM',
     'Terminal',
     'Serial / Barcode',
@@ -1472,6 +1474,15 @@ Future<void> shareUnitsPdf({
     9: const pw.FlexColumnWidth(3.0),
     10: const pw.FlexColumnWidth(1.2),
   };
+
+  if (counts != null) {
+    final old = Map.of(widths);
+    for (var k = 7; k <= 10; k++) {
+      widths[k + 2] = old[k]!;
+    }
+    widths[7] = const pw.FixedColumnWidth(34);
+    widths[8] = const pw.FixedColumnWidth(36);
+  }
 
   final body = <pw.TableRow>[
     pw.TableRow(
@@ -1502,6 +1513,7 @@ Future<void> shareUnitsPdf({
       cell(r[2]),
       cell(r[3]),
       cell('1'),
+      if (counts != null) ...[cell(counts[i][0]), cell(counts[i][1])],
       cell(r[4]),
       cell(r[5]),
       cell(r[6]),

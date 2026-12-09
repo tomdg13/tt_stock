@@ -7,6 +7,7 @@ import 'package:image/image.dart' as imglib;
 import 'po_docs_tab.dart';
 import "po_actual_ui.dart";
 import "po_excel.dart";
+import 'price_report_export.dart' show shareUnitsPdf;
 import 'product_images.dart';
 import 'crud.dart' show CrudDetail, openEdit;
 import 'specs.dart' show crudSpec;
@@ -539,14 +540,77 @@ class _PoPageState extends State<_PoPage> {
             title: const Text('ລາຍງານແຍກຊິ້ນ (Terminal / Serial)'),
             onTap: () => Navigator.pop(c, 2),
           ),
+          ListTile(
+            leading: const Icon(Icons.picture_as_pdf_outlined),
+            title: const Text('PDF ແຍກຊິ້ນ'),
+            onTap: () => Navigator.pop(c, 3),
+          ),
         ]),
       ),
     );
     if (choice == null || mounted == false) return;
-    if (choice == 1) {
+    if (choice == 3) {
+      await _exportUnitsPdf();
+    } else if (choice == 1) {
       await _exportPoExcel(context, widget.group);
     } else {
       await _exportUnitsExcel();
+    }
+  }
+
+  Future<void> _exportUnitsPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final g = widget.group;
+      if (_terms.isEmpty) await _loadTerms();
+      if (_barcodesById.isEmpty) await _loadBarcodes();
+      final units = _expandUnits(g.items);
+      final counts = widget.countLines;
+      final rows = <List<String>>[];
+      final imgs = <String>[];
+      final cnt = <List<String>>[];
+      final done = <String>{};
+      for (final m in units) {
+        final id = pick(m, ['productId']);
+        final name = pick(m, ['productName', 'name', 'productId']);
+        final info = _prodInfo[id] ?? const <String, String>{};
+        final partial = info['type'] == 'PARTIAL';
+        final parent = _prodInfo[info['parent'] ?? '']?['name'] ?? '';
+        final po = pick(m, ['poNo', 'poNumber']);
+        rows.add([
+          info['brand'] ?? '',
+          info['model'] ?? '',
+          partial && parent.isNotEmpty ? parent : name,
+          partial ? name : '-',
+          pick(m, ['_atm']),
+          pick(m, ['_terminal']),
+          pick(m, ['_serial']),
+          po.isEmpty ? g.po : po,
+        ]);
+        final image =
+            _imgById[id] ?? _imgByName[name.toLowerCase()] ?? '';
+        imgs.add(productImageUrl(image));
+        if (counts != null) {
+          final first = done.add(id);
+          final line = counts[id];
+          String v(String key) => !first
+              ? ''
+              : line == null || line[key] == null
+                  ? '-'
+                  : fmtNum(num0('${line[key]}'));
+          cnt.add([v('systemQty'), v('countedQty')]);
+        }
+      }
+      await shareUnitsPdf(
+        title: 'PO ${g.po}',
+        subtitle: '${g.branch} · ${g.grn} · ${g.date}',
+        fileLabel: g.po.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'),
+        rows: rows,
+        imgUrls: imgs,
+        counts: counts == null ? null : cnt,
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('ດາວໂຫຼດບໍ່ສຳເລັດ: $e')));
     }
   }
 
@@ -1138,8 +1202,8 @@ class _PoPageState extends State<_PoPage> {
         head(wPrice, 'ລາຄາ', right: true, key: 'price'),
         head(wAmt, 'ລວມ', right: true, key: 'amt'),
         if (counts != null) ...[
-          head(wCnt, 'ລະບົບ', right: true),
-          head(wCnt, 'ນັບຈິງ', right: true),
+          SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ລະບົບ'))),
+          SizedBox(width: wCnt, child: Center(child: head(wCnt - 8, 'ນັບຈິງ'))),
         ],
         if (showSn) ...[
           head(wAtm, 'ATM', key: 'atm'),
@@ -1234,19 +1298,58 @@ class _PoPageState extends State<_PoPage> {
                 al: Alignment.centerRight),
             if (counts != null)
               ...() {
-                // show once per product, on its first row
                 final id = pick(m, ['productId']);
-                final first = shown.add(id);
+                bool same(int j) =>
+                    j >= 0 &&
+                    j < items.length &&
+                    pick(items[j], ['productId']) == id;
+                var from = n - 1;
+                var to = n - 1;
+                while (same(from - 1)) {
+                  from--;
+                }
+                while (same(to + 1)) {
+                  to++;
+                }
+                if (n - 1 == from) shown.add('$id@$from');
+                final first = !shown.any(
+                    (k) => k.startsWith('$id@') && k != '$id@$from');
+                final size = to - from + 1;
+                final isMid = n - 1 == from + size ~/ 2;
                 final line = counts[id];
-                String v(String key) => !first
-                    ? ''
-                    : line == null || line[key] == null
-                        ? '-'
-                        : fmtNum(num0('${line[key]}'));
+                String v(String key) => line == null || line[key] == null
+                    ? '-'
+                    : fmtNum(num0('${line[key]}'));
                 return [
                   for (final key in ['systemQty', 'countedQty'])
-                    cell(wCnt, Text(v(key), style: const TextStyle(fontSize: 13)),
-                        al: Alignment.centerRight),
+                    Container(
+                      width: wCnt,
+                      height: 64,
+                      decoration: BoxDecoration(
+                          border: Border(left: BorderSide(color: p.bd))),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        if (n - 1 < to)
+                          Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: -1,
+                              height: 1,
+                              child: ColoredBox(
+                                  color: Theme.of(context)
+                                      .scaffoldBackgroundColor)),
+                        if (isMid && first)
+                          Positioned.fill(
+                            child: Transform.translate(
+                              offset: Offset(0, size.isEven ? -32 : 0),
+                              child: Center(
+                                  child: Text(v(key),
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700))),
+                            ),
+                          ),
+                      ]),
+                    ),
                 ];
               }(),
             if (showSn) ...[
