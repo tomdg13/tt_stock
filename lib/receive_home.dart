@@ -571,17 +571,19 @@ class _PoPageState extends State<_PoPage> {
       final heights = <int, double>{};
       final rows = <List<Object>>[
         <Object>[
-          'No',
-          'Image',
+          '#',
+          'ຮູບ',
           'Brand',
           'Model',
-          'Full part',
-          'Part',
-          'Amount',
+          'ອາໄຫຼ່ຍ່ອຍ',
+          'ອາໄຫຼ່ເຕັມ',
+          'ຈຳນວນ',
+          'ລາຄາ',
+          'ລວມ',
           'ATM',
           'Terminal',
-          'Serial / Barcode',
-          'PO'
+          'PO',
+          'Serial / Barcode'
         ],
       ];
       var n = 0;
@@ -613,13 +615,17 @@ class _PoPageState extends State<_PoPage> {
           '',
           pinfo['brand'] ?? '',
           pinfo['model'] ?? '',
-          isPartial ? (parentName.isEmpty ? name : parentName) : name,
           isPartial ? name : '-',
+          isPartial ? (parentName.isEmpty ? name : parentName) : name,
           1,
+          num0(pick(m, ['unitCost'])),
+          num0(pick(m, ['unitCost'])),
           atm.isEmpty ? '-' : atm,
           term.isEmpty ? '-' : term,
+          pick(m, ['poNo', 'poNumber']).isEmpty
+              ? g.po
+              : pick(m, ['poNo', 'poNumber']),
           ser.isEmpty ? '-' : ser,
-          g.po,
         ]);
       }
       final safe = g.po.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
@@ -631,7 +637,7 @@ class _PoPageState extends State<_PoPage> {
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
         boldRows: {0},
-        widths: [6, 14, 10, 22, 38, 30, 8, 12, 20, 44, 10],
+        widths: [6, 14, 10, 22, 30, 38, 8, 12, 12, 12, 20, 10, 44],
         images: images,
         rowHeights: heights,
       );
