@@ -672,9 +672,10 @@ class _PoPageState extends State<_PoPage> {
       ];
       final merges = <String>[];
       String colL(int c) => String.fromCharCode(65 + c);
-      String poOf(Map<String, dynamic> x) => pick(x, ['poNo', 'poNumber']).isEmpty
-          ? g.po
-          : pick(x, ['poNo', 'poNumber']);
+      String poOf(Map<String, dynamic> x) =>
+          pick(x, ['poNo', 'poNumber']).isEmpty
+              ? g.po
+              : pick(x, ['poNo', 'poNumber']);
       String serOf(Map<String, dynamic> x) =>
           pick(x, ['_serial']).isEmpty ? '-' : pick(x, ['_serial']);
       var n = 0;
@@ -707,9 +708,8 @@ class _PoPageState extends State<_PoPage> {
           if (serOf(x) != serOf(first)) serAll = false;
         }
         final line = counts?[id];
-        Object cv(String key) => line == null || line[key] == null
-            ? '-'
-            : num0('${line[key]}');
+        Object cv(String key) =>
+            line == null || line[key] == null ? '-' : num0('${line[key]}');
         final tu = urlFor(first);
         final th = thumbs[tu];
         if (th != null) {
@@ -719,7 +719,10 @@ class _PoPageState extends State<_PoPage> {
               key: tu,
               bytes: th.bytes,
               w: th.w,
-              h: th.h));
+              h: th.h,
+              span: size,
+              cellW: 14 * 7 + 5.0,
+              cellH: 40 * 4 / 3));
         }
         for (var k = s0; k <= e0; k++) {
           final m = list[k];
@@ -736,9 +739,14 @@ class _PoPageState extends State<_PoPage> {
             top ? (pinfo['brand'] ?? '') : '',
             top ? (pinfo['model'] ?? '') : '',
             top ? (isPartial ? name : '-') : '',
-            top ? (isPartial ? (parentName.isEmpty ? name : parentName) : name) : '',
+            top
+                ? (isPartial ? (parentName.isEmpty ? name : parentName) : name)
+                : '',
             top || !serAll ? serOf(m) : '',
-            if (counts != null) ...[top ? cv('systemQty') : '', top ? cv('countedQty') : ''],
+            if (counts != null) ...[
+              top ? cv('systemQty') : '',
+              top ? cv('countedQty') : ''
+            ],
             top ? size : '',
             top ? num0(pick(first, ['unitCost'])) : '',
             top ? sumAmt : '',
@@ -749,9 +757,15 @@ class _PoPageState extends State<_PoPage> {
           final r1 = rows.length - size + 1;
           final r2 = rows.length;
           for (final c in <int>[
-            4, 5, 6, 7, 8,
+            4,
+            5,
+            6,
+            7,
+            8,
             if (counts != null) ...[10, 11],
-            iQty, iQty + 1, iQty + 2,
+            iQty,
+            iQty + 1,
+            iQty + 2,
             if (poAll) 2,
             if (serAll) iSer,
           ]) {
@@ -769,9 +783,20 @@ class _PoPageState extends State<_PoPage> {
         fileName: 'PO_${safe}_units_$stamp.xlsx',
         rows: rows,
         widths: [
-          6, 20, 10, 12, 14, 10, 22, 30, 38, 44,
+          6,
+          20,
+          10,
+          12,
+          14,
+          10,
+          22,
+          30,
+          38,
+          44,
           if (counts != null) ...[10, 10],
-          8, 12, 12
+          8,
+          12,
+          12
         ],
         images: images,
         rowHeights: heights,
@@ -1324,7 +1349,7 @@ class _PoPageState extends State<_PoPage> {
         head(wQty, 'ຈຳນວນ', right: true),
         head(wPrice, 'ລາຄາ', right: true, key: 'price'),
         head(wAmt, 'ລວມ', right: true, key: 'amt'),
-        ]),
+      ]),
     );
 
     // grouped by product, in order of first appearance
@@ -1416,7 +1441,8 @@ class _PoPageState extends State<_PoPage> {
               w,
               gShift == 0
                   ? child
-                  : Transform.translate(offset: Offset(0, gShift), child: child),
+                  : Transform.translate(
+                      offset: Offset(0, gShift), child: child),
               al: al);
       rows.add(InkWell(
         onTap: open,
@@ -1430,7 +1456,8 @@ class _PoPageState extends State<_PoPage> {
           ),
           child: Row(children: [
             cell(wNo, Text('$n')),
-            if (showSn) cell(
+            if (showSn)
+              cell(
                   wTerm,
                   Text(
                       pick(m, ['_terminal']).isEmpty
@@ -1482,7 +1509,8 @@ class _PoPageState extends State<_PoPage> {
               ]),
             ),
             gcell(wImg, gShow ? _thumb(m, name) : const SizedBox()),
-            gcell(wBrand,
+            gcell(
+                wBrand,
                 !gShow
                     ? const SizedBox()
                     : Text(
@@ -1491,7 +1519,8 @@ class _PoPageState extends State<_PoPage> {
                             : (pinfo['brand'] ?? ''),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis)),
-            gcell(wModel,
+            gcell(
+                wModel,
                 !gShow
                     ? const SizedBox()
                     : Text(
@@ -1501,14 +1530,16 @@ class _PoPageState extends State<_PoPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13))),
-            gcell(wSub,
+            gcell(
+                wSub,
                 !gShow
                     ? const SizedBox()
                     : Text(subText,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle)),
-            gcell(wFull,
+            gcell(
+                wFull,
                 !gShow
                     ? const SizedBox()
                     : Text(fullText,
@@ -1572,18 +1603,18 @@ class _PoPageState extends State<_PoPage> {
                     ),
                 ];
               }(),
-            gcell(wQty,
+            gcell(
+                wQty,
                 gShow
                     ? Text(fmtNum((widget.lockMode && showSn ? groupQty : qty)
                         .toDouble()))
                     : const SizedBox(),
                 al: Alignment.centerRight),
             gcell(wPrice,
-                gShow
-                    ? Text(cost > 0 ? _money(cost) : '-')
-                    : const SizedBox(),
+                gShow ? Text(cost > 0 ? _money(cost) : '-') : const SizedBox(),
                 al: Alignment.centerRight),
-            gcell(wAmt,
+            gcell(
+                wAmt,
                 gShow
                     ? Text(
                         (widget.lockMode && showSn ? groupAmt : amt) > 0
@@ -1592,7 +1623,7 @@ class _PoPageState extends State<_PoPage> {
                         style: const TextStyle(fontWeight: FontWeight.w700))
                     : const SizedBox(),
                 al: Alignment.centerRight),
-            ]),
+          ]),
         ),
       ));
     }
@@ -1916,7 +1947,8 @@ class _ItemPageState extends State<_ItemPage> {
       for (final e in asList(pd)) {
         final m = Map<String, dynamic>.from(e);
         typeOf[pick(m, ['id', 'productId'])] = pick(m, ['typeId']);
-        partOf[pick(m, ['id', 'productId'])] = pick(m, ['partType']).toUpperCase();
+        partOf[pick(m, ['id', 'productId'])] =
+            pick(m, ['partType']).toUpperCase();
       }
       final td = await Api.get('/terminals?limit=5000');
       final key = _itemPoKey(po);
@@ -1961,7 +1993,9 @@ class _ItemPageState extends State<_ItemPage> {
       if (mounted) {
         setState(() {
           _units = out;
-          _hasType = ((partOf[pick(widget.item, ['productId'])] ?? '') == 'PARTIAL') == false;
+          _hasType =
+              ((partOf[pick(widget.item, ['productId'])] ?? '') == 'PARTIAL') ==
+                  false;
           _mapLoading = false;
         });
       }

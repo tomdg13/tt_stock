@@ -20,7 +20,13 @@ class XlImage {
   final Uint8List bytes;
   final int w;
   final int h;
+  final int span;
+  final double cellW;
+  final double cellH;
   const XlImage({
+    this.span = 1,
+    this.cellW = 0,
+    this.cellH = 0,
     required this.row,
     required this.col,
     required this.key,
@@ -201,8 +207,20 @@ Future<void> sharePoXlsx({
       });
       final cx = im.w * 9525;
       final cy = im.h * 9525;
+      var offX = 38100;
+      var offY = 38100;
+      var anchorRow = im.row;
+      if (im.cellW > 0 && im.cellH > 0) {
+        final dx = ((im.cellW - im.w) / 2).clamp(0, 100000).toDouble();
+        final totalY =
+            ((im.span * im.cellH - im.h) / 2).clamp(0, 100000000).toDouble();
+        final k = (totalY / im.cellH).floor();
+        anchorRow = im.row + (k < im.span ? k : im.span - 1);
+        offX = (dx * 9525).round();
+        offY = ((totalY - k * im.cellH).clamp(0, im.cellH) * 9525).round();
+      }
       dr.write(
-          '<xdr:oneCellAnchor><xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>${im.row}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="$cx" cy="$cy"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Picture ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId$idx"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>');
+          '<xdr:oneCellAnchor><xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>$offX</xdr:colOff><xdr:row>$anchorRow</xdr:row><xdr:rowOff>$offY</xdr:rowOff></xdr:from><xdr:ext cx="$cx" cy="$cy"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Picture ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId$idx"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>');
     }
     dr.write('</xdr:wsDr>');
     add('xl/drawings/drawing1.xml', dr.toString());
