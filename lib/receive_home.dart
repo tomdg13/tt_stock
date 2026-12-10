@@ -712,6 +712,13 @@ class _PoPageState extends State<_PoPage> {
             line == null || line[key] == null ? '-' : num0('${line[key]}');
         final tu = urlFor(first);
         final th = thumbs[tu];
+        var rowPt = 40.0;
+        if (th != null) {
+          final sc = th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1.0;
+          final imgH = th.h * 1.4 * sc;
+          final needPt = (imgH + 8) * 0.75 / size;
+          if (needPt > rowPt) rowPt = needPt;
+        }
         if (th != null) {
           images.add(XlImage(
               row: rows.length,
@@ -724,7 +731,7 @@ class _PoPageState extends State<_PoPage> {
                   .round(),
               span: size,
               cellW: 18 * 7 + 5.0,
-              cellH: 40 * 4 / 3));
+              cellH: rowPt * 4 / 3));
         }
         for (var k = s0; k <= e0; k++) {
           final m = list[k];
@@ -753,7 +760,7 @@ class _PoPageState extends State<_PoPage> {
             top ? num0(pick(first, ['unitCost'])) : '',
             top ? sumAmt : '',
           ]);
-          heights[rows.length - 1] = 40.0;
+          heights[rows.length - 1] = rowPt;
         }
         if (e0 > s0) {
           final r1 = rows.length - size + 1;
