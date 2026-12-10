@@ -718,12 +718,12 @@ class _PoPageState extends State<_PoPage> {
               col: 4,
               key: tu,
               bytes: th.bytes,
-              w: (th.w * 1.2 * (th.w * 1.2 > 98 ? 98 / (th.w * 1.2) : 1))
+              w: (th.w * 1.4 * (th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1))
                   .round(),
-              h: (th.h * 1.2 * (th.w * 1.2 > 98 ? 98 / (th.w * 1.2) : 1))
+              h: (th.h * 1.4 * (th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1))
                   .round(),
               span: size,
-              cellW: 14 * 7 + 5.0,
+              cellW: 18 * 7 + 5.0,
               cellH: 40 * 4 / 3));
         }
         for (var k = s0; k <= e0; k++) {
