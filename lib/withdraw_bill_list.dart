@@ -22,6 +22,7 @@ const _kTiles = <_StepTile>[
   _StepTile('s6', 'ສົ່ງຄືນ', Icons.undo),
   _StepTile('s7', 'HQ ຮັບຄືນ', Icons.move_to_inbox_outlined),
   _StepTile('closed', 'ປິດເຄດ', Icons.task_alt),
+  _StepTile('rej', 'ບໍ່ອະນຸມັດ', Icons.cancel_outlined),
 ];
 
 const _kSortLabels = <String, String>{
@@ -43,6 +44,7 @@ const _kGroupOrder = <String, int>{
   's6': 5,
   's7': 6,
   'closed': 7,
+  'rej': 8,
 };
 
 class WithdrawBillListPage extends StatefulWidget {
@@ -104,7 +106,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     final sg = int.tryParse('${w['stage'] ?? ''}') ?? 0;
     if (st == 'closed') return 'closed';
     if (st == 'requested') {
-      return sg == 3 ? 's3' : 's2';
+      if (sg == 3) return 's3';
+      return '${w['rejectNote'] ?? ''}'.isNotEmpty ? 'rej' : 's2';
     }
     if (sg == 4 && '${w['shippedAt'] ?? ''}'.isEmpty) return 's4s';
     if (sg >= 4 && sg <= 7) return 's$sg';
@@ -197,7 +200,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     } else if (_sortKey == 'items') {
       r = _count(a).compareTo(_count(b));
     } else if (_sortKey == 'stage') {
-      r = (_kGroupOrder[_group(a)] ?? 8).compareTo(_kGroupOrder[_group(b)] ?? 8);
+      r = (_kGroupOrder[_group(a)] ?? 9).compareTo(_kGroupOrder[_group(b)] ?? 9);
     } else {
       final da = _created(a)?.millisecondsSinceEpoch ?? 0;
       final db = _created(b)?.millisecondsSinceEpoch ?? 0;
@@ -485,7 +488,14 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
       leading: const Icon(Icons.receipt_long_outlined),
       title: Text('${w['withdrawNo'] ?? w['id']} · ${w['branchName'] ?? ''}'),
       isThreeLine: widget.barcode.isEmpty,
-      subtitle: Text(_sub(w, n)),
+      subtitle: _group(w) != 'rej'
+          ? Text(_sub(w, n))
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_sub(w, n)),
+              Text('ເຫດຜົນ: ${w['rejectNote']}',
+                  style: const TextStyle(
+                      color: Colors.red, fontWeight: FontWeight.w700)),
+            ]),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         _docChip(w),
         const Icon(Icons.chevron_right),
@@ -550,7 +560,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     final keys = m.keys.toList();
     if (_groupBy == 'status') {
       keys.sort((a, b) =>
-          (_kGroupOrder[a] ?? 8).compareTo(_kGroupOrder[b] ?? 8));
+          (_kGroupOrder[a] ?? 9).compareTo(_kGroupOrder[b] ?? 9));
     } else if (_groupBy == 'month') {
       keys.sort((a, b) => b.compareTo(a));
     } else {
@@ -615,7 +625,14 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                 DataCell(Text('${w['branchName'] ?? ''}')),
                 DataCell(Text('${w['barcode'] ?? ''}')),
                 DataCell(Text('${w['atmId'] ?? ''}')),
-                DataCell(_docChip(w)),
+                DataCell(_group(w) != 'rej'
+                    ? _docChip(w)
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        _docChip(w),
+                        const SizedBox(width: 8),
+                        Text('${w['rejectNote']}',
+                            style: const TextStyle(color: Colors.red)),
+                      ])),
                 DataCell(Text('${_count(w)}')),
               ],
             ),

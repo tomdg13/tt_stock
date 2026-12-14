@@ -35,6 +35,11 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
 
   String get _name => '${_d['withdrawNo'] ?? 'withdraw'}';
 
+  bool get _isRejected =>
+      '${_d['status']}' == 'requested' &&
+      (int.tryParse('${_d['stage'] ?? ''}') ?? 0) != 3 &&
+      '${_d['rejectNote'] ?? ''}'.isNotEmpty;
+
   static String _s(dynamic v) => v == null ? '' : '$v';
 
   static String _stLabel(String st) => st == 'requested'
@@ -286,7 +291,12 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
                         kv('ວັນທີ', _when(d['createdAt'])),
                         kv('ສາຂາ', _s(d['branchName'])),
                         kv('ຜູ້ບັນທຶກ', _s(d['createdBy'])),
-                        kv('ສະຖານະ', _stLabel(_s(d['status']))),
+                        kv(
+                            'ສະຖານະ',
+                            _isRejected
+                                ? 'ບໍ່ອະນຸມັດ (ລໍຖ້າສາຂາແກ້ໄຂ)'
+                                : _stLabel(_s(d['status']))),
+                        if (_isRejected) kv('ເຫດຜົນ', _s(d['rejectNote'])),
                         if (atm.isNotEmpty) kv('ຕູ້ ATM', atm),
                         if (bc.isNotEmpty) kv('Terminal', bc),
                         const SizedBox(height: 12),
@@ -599,6 +609,20 @@ class _WithdrawBillPageState extends State<WithdrawBillPage> {
         padding: const EdgeInsets.all(12),
         child: Column(children: [
           FittedBox(fit: BoxFit.fitWidth, child: _sheet()),
+          if (_isRejected) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                  color: Colors.red.withValues(alpha: 0.12),
+                  border: Border.all(color: Colors.red),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text('ບໍ່ອະນຸມັດ: ${_d['rejectNote']}',
+                  style: const TextStyle(
+                      color: Colors.red, fontWeight: FontWeight.w700)),
+            ),
+          ],
           if ('${_d['status']}' == 'requested') ...[
             const SizedBox(height: 16),
             Text(
