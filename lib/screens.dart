@@ -291,17 +291,24 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'ຕູ້ ATM',
           path: '/atms',
           extraQuery: 'limit=100',
-          titleKeys: const ['atmId'],
+          titleKeys: const ['_title', 'atmId'],
           subKeys: const [
             'atmLocation',
             'location',
+            '_model',
             'groupName',
             'atmGroupId',
             '_matchBarcode'
           ],
           tagKeys: const ['atmStatus', 'status'],
-          rowFilter: (m) =>
-              pick(m, ['atmStatus', 'status']).toLowerCase() == 'active',
+          rowFilter: (m) {
+            final v = pick(m, ['atmVersion']);
+            m['_model'] = v.replaceFirst(
+                RegExp(r'^SelfServ\s*', caseSensitive: false), '');
+            final tc = pick(m, ['terminalCount']);
+            m['_title'] = '${pick(m, ['atmId'])}${tc.isEmpty ? '' : '  T=$tc'}';
+            return pick(m, ['atmStatus', 'status']).toLowerCase() == 'active';
+          },
           extraSearch: (q) async {
             final ql = q.toLowerCase();
             final td = await Api.get('/terminals?limit=5000');
@@ -1287,7 +1294,9 @@ class _AtmTerminalTreeState extends State<AtmTerminalTree> {
       final cur = d['terminals'] is List
           ? asList(d['terminals'])
           : <Map<String, dynamic>>[];
-      final have = {for (final t in cur) pick(t, ['barcode'])};
+      final have = {
+        for (final t in cur) pick(t, ['barcode'])
+      };
       final td = await Api.get('/terminals?limit=5000');
       final extra = <Map<String, dynamic>>[];
       for (final e in asList(td)) {
@@ -1401,8 +1410,8 @@ class _TerminalTile extends StatelessWidget {
                 border: Border.all(color: Colors.amber),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text('MA · ກຳລັງສ້ອມ',
-                  style: TextStyle(fontSize: 12)),
+              child:
+                  const Text('MA · ກຳລັງສ້ອມ', style: TextStyle(fontSize: 12)),
             ),
           const Icon(Icons.chevron_right),
         ]),
