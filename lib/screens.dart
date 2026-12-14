@@ -38,6 +38,7 @@ import 'stock_request.dart' show StockRequestsPage;
 
 // ---------------------------------------------------------------- Login
 final Map<String, String> _modelNameByLegacy = {};
+final Map<String, String> _modelImgByLegacy = {};
 bool _modelNamesLoading = false;
 Future<void> _loadModelNames() async {
   if (_modelNamesLoading || _modelNameByLegacy.isNotEmpty) return;
@@ -48,6 +49,8 @@ Future<void> _loadModelNames() async {
       final lg = pick(m, ['legacyName']).trim().toLowerCase();
       final nm = pick(m, ['name']);
       if (lg.isNotEmpty && nm.isNotEmpty) _modelNameByLegacy[lg] = nm;
+      final im = pick(m, ['imageFile', 'typeImage']);
+      if (lg.isNotEmpty && im.isNotEmpty) _modelImgByLegacy[lg] = im;
     }
   } catch (_) {
   } finally {

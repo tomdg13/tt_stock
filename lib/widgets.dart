@@ -1,3 +1,4 @@
+import 'type_image.dart' show typeThumb;
 import 'image_search.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
@@ -208,10 +209,10 @@ class _ListPageState extends State<ListPage> {
     try {
       final extra = await xs(qq);
       if (extra.isEmpty) return base;
-      final list = [
-        for (final e in asList(base)) Map<String, dynamic>.from(e)
-      ];
-      final have = {for (final m in list) pick(m, ['atmId'])};
+      final list = [for (final e in asList(base)) Map<String, dynamic>.from(e)];
+      final have = {
+        for (final m in list) pick(m, ['atmId'])
+      };
       for (final e in extra.reversed) {
         if (!have.contains(pick(e, ['atmId']))) list.insert(0, e);
       }
@@ -336,23 +337,28 @@ class _ListPageState extends State<ListPage> {
       context,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: m.containsKey('imageUrl')
-            ? _thumb(context, pick(m, ['imageUrl']))
-            : m.containsKey('imageFile')
-                ? _thumb(
-                    context,
-                    pick(m, ['imageFile']).isEmpty
-                        ? ''
-                        : '/uploads/${widget.path.contains('models') ? 'models' : widget.path.contains('brands') ? 'brands' : widget.path.contains('users') ? 'users' : 'terminal-types'}/${pick(m, ['imageFile'])}')
-                : m.containsKey('typeImage')
+        leading: pick(m, ['_modelImage']).isNotEmpty
+            ? typeThumb(context, pick(m, ['_modelImage']),
+                size: 44, folder: 'models')
+            : m.containsKey('imageUrl')
+                ? _thumb(context, pick(m, ['imageUrl']))
+                : m.containsKey('imageFile')
                     ? _thumb(
                         context,
-                        pick(m, ['typeImage']).isEmpty
+                        pick(m, ['imageFile']).isEmpty
                             ? ''
-                            : '/uploads/terminal-types/${pick(m, [
-                                    'typeImage'
+                            : '/uploads/${widget.path.contains('models') ? 'models' : widget.path.contains('brands') ? 'brands' : widget.path.contains('users') ? 'users' : 'terminal-types'}/${pick(m, [
+                                    'imageFile'
                                   ])}')
-                    : null,
+                    : m.containsKey('typeImage')
+                        ? _thumb(
+                            context,
+                            pick(m, ['typeImage']).isEmpty
+                                ? ''
+                                : '/uploads/terminal-types/${pick(m, [
+                                        'typeImage'
+                                      ])}')
+                        : null,
         title: Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: sub.isEmpty
             ? null
