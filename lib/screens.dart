@@ -324,8 +324,12 @@ class _HomeScreenState extends State<HomeScreen> {
           tagKeys: const ['atmStatus', 'status'],
           rowFilter: (m) {
             final v = pick(m, ['atmVersion']);
-            m['_model'] = v.replaceFirst(
-                RegExp(r'^SelfServ\s*', caseSensitive: false), '');
+            _loadModelNames();
+            final lk = v.trim().toLowerCase();
+            m['_model'] = _modelNameByLegacy[lk] ??
+                v.replaceFirst(
+                    RegExp(r'^SelfServ\s*', caseSensitive: false), '');
+            m['_modelImage'] = _modelImgByLegacy[lk] ?? '';
             final tc = pick(m, ['terminalCount']);
             m['_title'] = '${pick(m, ['atmId'])}${tc.isEmpty ? '' : '  T=$tc'}';
             return pick(m, ['atmStatus', 'status']).toLowerCase() == 'active';
