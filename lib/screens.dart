@@ -37,6 +37,24 @@ import 'stock_count.dart';
 import 'stock_request.dart' show StockRequestsPage;
 
 // ---------------------------------------------------------------- Login
+final Map<String, String> _modelNameByLegacy = {};
+bool _modelNamesLoading = false;
+Future<void> _loadModelNames() async {
+  if (_modelNamesLoading || _modelNameByLegacy.isNotEmpty) return;
+  _modelNamesLoading = true;
+  try {
+    for (final e in asList(await Api.get('/models'))) {
+      final m = Map<String, dynamic>.from(e);
+      final lg = pick(m, ['legacyName']).trim().toLowerCase();
+      final nm = pick(m, ['name']);
+      if (lg.isNotEmpty && nm.isNotEmpty) _modelNameByLegacy[lg] = nm;
+    }
+  } catch (_) {
+  } finally {
+    _modelNamesLoading = false;
+  }
+}
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
