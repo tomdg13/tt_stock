@@ -46,8 +46,12 @@ const _kGroupOrder = <String, int>{
 };
 
 class WithdrawBillListPage extends StatefulWidget {
-  final String barcode, atmId;
-  const WithdrawBillListPage({super.key, this.barcode = '', this.atmId = ''});
+  final String barcode, atmId, highlightNo;
+  const WithdrawBillListPage(
+      {super.key,
+      this.barcode = '',
+      this.atmId = '',
+      this.highlightNo = ''});
   @override
   State<WithdrawBillListPage> createState() => _WithdrawBillListPageState();
 }
@@ -55,6 +59,8 @@ class WithdrawBillListPage extends StatefulWidget {
 class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   late Future<List<Map<String, dynamic>>> _f = _load();
   final TextEditingController _qc = TextEditingController();
+  final GlobalKey _hlKey = GlobalKey();
+  bool _scrolled = false;
 
   String _filter = ''; // status tile
   String _q = ''; // search text
@@ -466,7 +472,16 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
 
   Widget _listRow(Map<String, dynamic> w) {
     final n = _count(w);
-    return ListTile(
+    final hl = widget.highlightNo.isNotEmpty &&
+        '${w['withdrawNo'] ?? w['id']}' == widget.highlightNo;
+    if (hl && !_scrolled) {
+      _scrolled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _hlKey.currentContext;
+        if (c != null) Scrollable.ensureVisible(c, alignment: 0.3);
+      });
+    }
+    final tile = ListTile(
       leading: const Icon(Icons.receipt_long_outlined),
       title: Text('${w['withdrawNo'] ?? w['id']} · ${w['branchName'] ?? ''}'),
       isThreeLine: widget.barcode.isEmpty,
@@ -476,6 +491,16 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
         const Icon(Icons.chevron_right),
       ]),
       onTap: () => _open(w),
+    );
+    if (!hl) return tile;
+    return Container(
+      key: _hlKey,
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.18),
+        border: Border.all(color: Colors.amber, width: 2),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: tile,
     );
   }
 

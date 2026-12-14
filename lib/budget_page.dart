@@ -1731,10 +1731,230 @@ class _PlanItemsPageState extends State<_PlanItemsPage> {
   final _qc = TextEditingController();
   String _q = '';
   int _filter = 0;
+  bool _table = false;
+  Map<String, Map<String, dynamic>> _lp = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrices();
+  }
+
+  Future<void> _loadPrices() async {
+    final ids = widget.items
+        .map((x) => int.tryParse('${x['productId'] ?? ''}'))
+        .whereType<int>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    try {
+      final d = await Api.get('/stock/buy-plan-prices?ids=${ids.join(',')}');
+      final list = d is List
+          ? d
+          : (d is Map && d['data'] is List ? d['data'] as List : const []);
+      final m = <String, Map<String, dynamic>>{};
+      for (final e in list) {
+        final x = Map<String, dynamic>.from(e as Map);
+        m['${x['productId']}'] = x;
+      }
+      if (mounted) setState(() => _lp = m);
+    } catch (_) {}
+  }
+
+  num? _pqNum(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}');
+
+  String _pqMoney(num v) {
+    final neg = v < 0;
+    final a = v.abs();
+    final t = a.toStringAsFixed(a % 1 == 0 ? 0 : 2);
+    final parts = t.split('.');
+    final d = parts[0];
+    final b = StringBuffer();
+    for (var k = 0; k < d.length; k++) {
+      if (k > 0 && (d.length - k) % 3 == 0) b.write(',');
+      b.write(d[k]);
+    }
+    return '${neg ? '-' : ''}$b${parts.length > 1 ? '.${parts[1]}' : ''}';
+  }
+
+  Widget _tableView(List<String> brands,
+      Map<String, List<Map<String, dynamic>>> groups) {
+    final cs = Theme.of(context).colorScheme;
+    const nCol = 8;
+    final rows = <DataRow>[];
+    var no = 0;
+    for (final bn in brands) {
+      final g = groups[bn]!;
+      final n = g.where((x) => x['done'] == true).length;
+      rows.add(DataRow(
+        color: WidgetStatePropertyAll(cs.surfaceContainerHighest),
+        cells: [
+          DataCell(Checkbox(
+              tristate: true,
+              value: n == 0 ? false : (n == g.length ? true : null),
+              onChanged: (_) => _toggleGroup(g, n != g.length))),
+          const DataCell(Text('')),
+          DataCell(Text('$bn   $n / ${g.length}${_grpQty(g)}',
+              style: const TextStyle(fontWeight: FontWeight.w700))),
+          for (var c = 3; c < nCol; c++) const DataCell(Text('')),
+        ],
+      ));
+      for (final x in g) {
+        no++;
+        final lp = _lp['${x['productId'] ?? ''}'];
+        final pr = lp == null ? null : _pqNum(lp['lastPrice']);
+        final bq = _pqNum(x['buyQty']);
+        final line = (pr != null && bq != null) ? pr * bq : null;
+        final sug = x['isNew'] == true ? null : _pqNum(x['must'] ?? x['qty']);
+        final nm = '${x['name'] ?? ''}';
+        rows.add(DataRow(cells: [
+          DataCell(Checkbox(
+              value: x['done'] == true,
+              onChanged: (v) => _toggle(x, v == true))),
+          DataCell(Text('$no')),
+          DataCell(ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: Text(
+                  x['isNew'] == true ? '$nm\n(ເຄື່ອງທີ່ບໍ່ເຄີຍຊື້)' : nm,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis))),
+          DataCell(Text(sug == null ? '-' : '${_pqFmt(sug)} ${x['unit'] ?? ''}')),
+          DataCell(_qtyBox(x)),
+          DataCell(lp == null || pr == null
+              ? const Text('-')
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                      Text(_pqMoney(pr)),
+                      Text('${lp['lastPoNo'] ?? ''}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.grey)),
+                    ])),
+          DataCell(Text(line == null ? '-' : _pqMoney(line),
+              style: const TextStyle(fontWeight: FontWeight.w700))),
+          DataCell(Text('${x['bin'] ?? ''}')),
+        ]));
+      }
+    }
+    var cnt = 0;
+    num qty = 0;
+    num money = 0;
+    for (final x in widget.items) {
+      if (x['done'] != true) continue;
+      cnt++;
+      final bq = _pqNum(x['buyQty']);
+      if (bq == null) continue;
+      qty += bq;
+      final lp = _lp['${x['productId'] ?? ''}'];
+      final pr = lp == null ? null : _pqNum(lp['lastPrice']);
+      if (pr != null) money += pr * bq;
+    }
+    return SingleChildScrollView(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+              'ຕິກ $cnt • ຊື້ ${_pqFmt(qty)} • ລວມເງິນ ${_pqMoney(money)}',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: DataTable(
+            showCheckboxColumn: false,
+            columnSpacing: 14,
+            dataRowMinHeight: 52,
+            dataRowMaxHeight: 64,
+            headingRowColor:
+                WidgetStatePropertyAll(cs.surfaceContainerHighest),
+            columns: const [
+              DataColumn(label: Text('')),
+              DataColumn(label: Text('#')),
+              DataColumn(label: Text('ສິນຄ້າ')),
+              DataColumn(label: Text('ຕ້ອງຊື້'), numeric: true),
+              DataColumn(label: Text('ຊື້ແຜນນີ້')),
+              DataColumn(label: Text('ລາຄາຫຼ້າສຸດ'), numeric: true),
+              DataColumn(label: Text('ລວມເງິນ'), numeric: true),
+              DataColumn(label: Text('ທີ່ເກັບ')),
+            ],
+            rows: rows,
+          ),
+        ),
+      ]),
+    );
+  }
+  final Map<Map<String, dynamic>, TextEditingController> _pqC = {};
+
+  String _pqFmt(num v) => v % 1 == 0 ? '${v.toInt()}' : '$v';
+
+  TextEditingController _pqCtl(Map<String, dynamic> x) {
+    final c = _pqC.putIfAbsent(x, () => TextEditingController());
+    final b = x['buyQty'];
+    final bv = b is num ? b : num.tryParse('${b ?? ''}');
+    if (num.tryParse(c.text.trim()) != bv) {
+      c.text = bv == null ? '' : _pqFmt(bv);
+    }
+    return c;
+  }
+
+  String _grpQty(List<Map<String, dynamic>> g) {
+    num t = 0;
+    for (final x in g) {
+      if (x['done'] != true) continue;
+      final b = x['buyQty'];
+      final bv = b is num ? b : num.tryParse('${b ?? ''}');
+      if (bv != null) t += bv;
+    }
+    return t > 0 ? ' • ຊື້ ${_pqFmt(t)}' : '';
+  }
+
+  Widget _qtyBox(Map<String, dynamic> x) {
+    final c = _pqCtl(x);
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, right: 12),
+      child: SizedBox(
+        width: 96,
+        child: Focus(
+          onFocusChange: (f) {
+            if (!f) _persistPlan();
+          },
+          child: TextField(
+            controller: c,
+            textAlign: TextAlign.right,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'ຊື້',
+              suffixText: '${x['unit'] ?? ''}',
+              border: const OutlineInputBorder(),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            ),
+            onChanged: (t) {
+              final v = num.tryParse(t.trim());
+              setState(() {
+                if (v == null) {
+                  x.remove('buyQty');
+                } else {
+                  x['buyQty'] = v;
+                  if (v > 0) x['done'] = true;
+                }
+              });
+            },
+            onSubmitted: (_) => _persistPlan(),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
     _qc.dispose();
+    for (final c in _pqC.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -1816,7 +2036,11 @@ class _PlanItemsPageState extends State<_PlanItemsPage> {
 
 
   Future<void> _toggle(Map<String, dynamic> x, bool on) async {
-    setState(() => x['done'] = on);
+    setState(() {
+      x['done'] = on;
+        if (!on) x.remove('buyQty');
+      if (!on) x.remove('buyQty');
+    });
     await widget.host._savePlanItems(widget.plan, widget.items);
   }
 
@@ -1847,7 +2071,7 @@ class _PlanItemsPageState extends State<_PlanItemsPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700))),
           Padding(
               padding: const EdgeInsets.only(right: 16),
-              child: Text('$n / ${g.length}')),
+              child: Text('$n / ${g.length}${_grpQty(g)}')),
         ]),
       ),
     );
@@ -1926,14 +2150,32 @@ class _PlanItemsPageState extends State<_PlanItemsPage> {
                 ]),
               ),
             ),
-            Text('$doneCount / ${widget.items.length}',
+            SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.view_list),
+                      tooltip: 'ລາຍການ'),
+                  ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.table_chart_outlined),
+                      tooltip: 'ຕາຕະລາງ'),
+                ],
+                selected: {_table},
+                onSelectionChanged: (v) => setState(() => _table = v.first),
+              ),
+              const SizedBox(width: 12),
+              Text('$doneCount / ${widget.items.length}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
         ),
         Expanded(
           child: shown.isEmpty
               ? const Center(child: Text('ບໍ່ມີຂໍ້ມູນ'))
-              : ListView(children: [
+              : _table
+                    ? _tableView(brands, groups)
+                    : ListView(children: [
                   for (final bn in brands) ...[
                     _brandHeader(bn, groups[bn]!),
                     for (final x in groups[bn]!)
@@ -1945,7 +2187,8 @@ class _PlanItemsPageState extends State<_PlanItemsPage> {
                             child: Opacity(
                                 opacity: x['done'] == true ? 0.5 : 1,
                                 child: widget.host._planRow(x))),
-                      ]),
+                          _qtyBox(x),
+                        ]),
                   ],
                 ]),
         ),

@@ -714,8 +714,8 @@ class _PoPageState extends State<_PoPage> {
         final th = thumbs[tu];
         var rowPt = 40.0;
         if (th != null) {
-          final sc = th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1.0;
-          final imgH = th.h * 1.4 * sc;
+          final sc = th.w * 1.6 > 124 ? 124 / (th.w * 1.6) : 1.0;
+          final imgH = th.h * 1.6 * sc;
           final needPt = (imgH + 8) * 0.75 / size;
           if (needPt > rowPt) rowPt = needPt;
         }
@@ -725,9 +725,9 @@ class _PoPageState extends State<_PoPage> {
               col: 4,
               key: tu,
               bytes: th.bytes,
-              w: (th.w * 1.4 * (th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1))
+              w: (th.w * 1.6 * (th.w * 1.6 > 124 ? 124 / (th.w * 1.6) : 1))
                   .round(),
-              h: (th.h * 1.4 * (th.w * 1.4 > 124 ? 124 / (th.w * 1.4) : 1))
+              h: (th.h * 1.6 * (th.w * 1.6 > 124 ? 124 / (th.w * 1.6) : 1))
                   .round(),
               span: size,
               cellW: 18 * 7 + 5.0,

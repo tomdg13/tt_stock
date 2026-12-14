@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'withdraw_bill_list.dart';
 
 class _Ev {
   final DateTime? at;
   final String kind; // status | part
   final String title, sub;
   final String status, atm, id;
+  String bill = '';
+  String proc = '';
+  DateTime? closed;
   _Ev(this.at, this.kind, this.title, this.sub,
       {this.status = '', this.atm = '', this.id = ''});
 }
@@ -28,6 +32,7 @@ class _HistoryPageState extends State<HistoryPage> {
   late Future<List<_Ev>> _f = _load();
   late String _filter = widget.initialFilter;
   bool _asTable = true;
+  final Map<String, String> _atmLoc = {};
 
   bool get _byAtm => widget.atmId != null;
   String get _id => (_byAtm ? widget.atmId : widget.barcode) ?? '';
@@ -88,7 +93,84 @@ class _HistoryPageState extends State<HistoryPage> {
     }
     final zero = DateTime.fromMillisecondsSinceEpoch(0);
     ev.sort((a, b) => (b.at ?? zero).compareTo(a.at ?? zero));
+    if (!_byAtm) {
+      try {
+        final wd = await Api.get('/withdrawals');
+        final bills = <Map<String, dynamic>>[];
+        for (final w in asList(wd)) {
+          if (pick(w, ['barcode']) == _id) {
+            bills.add(Map<String, dynamic>.from(w));
+          }
+        }
+        DateTime? cr(Map<String, dynamic> w) =>
+            DateTime.tryParse(pick(w, ['createdAt']))?.toLocal();
+        final asc = ev.where((e) => e.kind == 'status').toList().reversed;
+        DateTime? start;
+        for (final e in asc) {
+          final k = e.status.toLowerCase();
+          if (k == 'in use') {
+            start = e.at?.toLocal();
+            continue;
+          }
+          if ((k != 'ma' && k != 'ready') || e.at == null) continue;
+          final at = e.at!.toLocal();
+          final end = at.add(const Duration(days: 1));
+          final from = start?.subtract(const Duration(days: 1));
+          Map<String, dynamic>? best;
+          for (final w in bills) {
+            final c = cr(w);
+            if (c == null || c.isAfter(end)) continue;
+            if (from != null && c.isBefore(from)) continue;
+            if (best == null) {
+              best = w;
+              continue;
+            }
+            final bc = cr(best)!;
+            if (k == 'ma') {
+              if (c.difference(at).abs() < bc.difference(at).abs()) best = w;
+            } else if (c.isAfter(bc)) {
+              best = w;
+            }
+          }
+          if (best != null) e.bill = pick(best, ['withdrawNo', 'id']);
+        }
+        for (final w in bills) {
+          final no = pick(w, ['withdrawNo', 'id']);
+          final n = w['items'] is List ? (w['items'] as List).length : 0;
+          final b = _Ev(
+              DateTime.tryParse(pick(w, ['createdAt'])),
+              'bill',
+              'ສ້າງໃບເບີກ',
+              'ຂັ້ນ ${pick(w, ['stage'])} · ${pick(w, ['status'])} · $n ລາຍການ');
+          b.bill = no;
+          b.proc = _procOf(w);
+          b.closed = DateTime.tryParse(pick(w, ['closedAt']));
+          ev.add(b);
+        }
+        ev.sort((a, b) => (b.at ?? zero).compareTo(a.at ?? zero));
+      } catch (_) {}
+    }
+    final ids = <String>{for (final e in ev) if (e.atm.isNotEmpty) e.atm};
+    if (base is Map) {
+      final a = pick(Map<String, dynamic>.from(base), ['atmId']);
+      if (a.isNotEmpty) ids.add(a);
+    }
+    for (final id in ids) {
+      if (_atmLoc.containsKey(id)) continue;
+      try {
+        final a = await Api.get('/atms/${Uri.encodeComponent(id)}');
+        if (a is Map) _atmLoc[id] = '${a['atmLocation'] ?? ''}';
+      } catch (_) {}
+    }
     return ev;
+  }
+
+  void _openBill(_Ev e) {
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                WithdrawBillListPage(barcode: _id, highlightNo: e.bill)));
   }
 
   Widget _cycleTable(List<_Cycle> rows) {
@@ -119,19 +201,45 @@ class _HistoryPageState extends State<HistoryPage> {
             col('Use date'),
             col('MA date'),
             col('Ready date'),
+            col('ວັນທີຂໍອາໄຫຼ່'),
+            col('ເອກະສານ'),
+            col('ຂະບວນການ'),
           ],
           rows: [
             for (final r in rows)
+              for (var i = 0; i < (r.bills.isEmpty ? 1 : r.bills.length); i++)
               DataRow(cells: [
                 DataCell(Text(r.atm.isEmpty ? '-' : r.atm, style: cs)),
                 DataCell(ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(r.loc.isEmpty ? '-' : r.loc,
+                  child: Text(
+                      (_atmLoc[r.atm] ?? '').isNotEmpty
+                          ? _atmLoc[r.atm]!
+                          : (r.loc.isEmpty ? '-' : r.loc),
                       style: cs, maxLines: 2, overflow: TextOverflow.ellipsis),
                 )),
                 DataCell(Text(d(r.use), style: cs)),
-                DataCell(Text(d(r.ma), style: cs)),
-                DataCell(Text(d(r.ready), style: cs)),
+                DataCell(Text(
+                    r.bills.isEmpty ? d(r.ma) : d(r.bills[i].at),
+                    style: cs)),
+                DataCell(Text(
+                    r.bills.isEmpty ? d(r.ready) : d(r.bills[i].closed),
+                    style: cs)),
+                DataCell(Text(r.bills.isEmpty ? '-' : d(r.bills[i].at),
+                    style: cs)),
+                DataCell(
+                    r.bills.isEmpty
+                        ? Text('-', style: cs)
+                        : Text(r.bills[i].bill,
+                            style: cs.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                decoration: TextDecoration.underline)),
+                    onTap: r.bills.isEmpty ? null : () => _openBill(r.bills[i])),
+                DataCell(Text(
+                    r.bills.isEmpty
+                        ? '-'
+                        : 'ສ້າງໃບເບີກ · ${r.bills[i].proc}',
+                    style: cs)),
               ]),
           ],
         ),
@@ -180,6 +288,7 @@ class _HistoryPageState extends State<HistoryPage> {
             _chip('all', 'ທັງໝົດ'),
             _chip('status', 'ການປ່ຽນ Terminal'),
             _chip('part', 'ອາໄຫຼ່'),
+            _chip('bill', 'ໃບເບີກ'),
           ]),
         ),
         Expanded(
@@ -197,9 +306,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   (_filter == 'all' || _filter == 'status');
               final items = all.where((e) {
                 if (_filter != 'all' && e.kind != _filter) return false;
-                if (tableOn && e.kind == 'status') {
-                  return false;
-                }
+                if (tableOn && e.kind == 'bill') return false;
                 return true;
               }).toList();
               return RefreshIndicator(
@@ -222,8 +329,13 @@ class _HistoryPageState extends State<HistoryPage> {
                             child: ListTile(
                               leading: Icon(e.kind == 'part'
                                   ? Icons.build_outlined
-                                  : Icons.swap_horiz),
-                              title: Text(e.title,
+                                  : e.kind == 'bill'
+                                      ? Icons.receipt_long_outlined
+                                      : Icons.swap_horiz),
+                              title: Text(
+                                  e.bill.isEmpty
+                                      ? e.title
+                                      : '${e.title}  ·  ໃບເບີກ ${e.bill}',
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600)),
                               subtitle: e.sub.isEmpty
@@ -233,6 +345,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                           color: p.mut, fontSize: 13)),
+                              onTap: e.bill.isEmpty ? null : () => _openBill(e),
                               trailing: Text(_fmt(e.at),
                                   textAlign: TextAlign.right,
                                   style: TextStyle(color: p.mut, fontSize: 12)),
@@ -254,6 +367,7 @@ class _Cycle {
   final String atm, loc;
   final DateTime? use;
   DateTime? ma, ready;
+  final List<_Ev> bills = [];
   _Cycle(this.atm, this.loc, this.use);
 }
 
@@ -285,5 +399,34 @@ List<_Cycle> _cycles(List<_Ev> evs) {
       }
     }
   }
+  final bl = evs.where((e) => e.kind == 'bill').toList()
+    ..sort((a, b) => (a.at ?? zero).compareTo(b.at ?? zero));
+  if (out.isNotEmpty) {
+    for (final b in bl) {
+      var target = out.first;
+      for (final c in out) {
+        final u = c.use;
+        if (u != null &&
+            !(b.at ?? zero).isBefore(u.subtract(const Duration(days: 1)))) {
+          target = c;
+        }
+      }
+      target.bills.add(b);
+    }
+  }
   return out.reversed.toList();
+}
+
+String _procOf(Map<String, dynamic> w) {
+  final st = pick(w, ['status']);
+  final sg = int.tryParse(pick(w, ['stage'])) ?? 0;
+  if (st == 'closed') return 'ປິດເຄດ';
+  if (st == 'requested') return sg == 3 ? 'ລໍຖ້າອະນຸມັດ' : 'ອັບເອກະສານ';
+  if (sg == 4) {
+    return pick(w, ['shippedAt']).isEmpty ? 'ສົ່ງອາໄຫຼ່' : 'ຮັບເຄື່ອງ';
+  }
+  if (sg == 5) return 'ຕິດຕັ້ງ';
+  if (sg == 6) return 'ສົ່ງຄືນ';
+  if (sg == 7) return 'HQ ຮັບຄືນ';
+  return 'ເປີດຢູ່';
 }

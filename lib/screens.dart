@@ -292,10 +292,45 @@ class _HomeScreenState extends State<HomeScreen> {
           path: '/atms',
           extraQuery: 'limit=100',
           titleKeys: const ['atmId'],
-          subKeys: const ['atmLocation', 'location', 'groupName', 'atmGroupId'],
+          subKeys: const [
+            'atmLocation',
+            'location',
+            'groupName',
+            'atmGroupId',
+            '_matchBarcode'
+          ],
           tagKeys: const ['atmStatus', 'status'],
           rowFilter: (m) =>
               pick(m, ['atmStatus', 'status']).toLowerCase() == 'active',
+          extraSearch: (q) async {
+            final ql = q.toLowerCase();
+            final td = await Api.get('/terminals?limit=5000');
+            final hits = <String, String>{};
+            for (final e in asList(td)) {
+              final t = Map<String, dynamic>.from(e);
+              final aid = pick(t, ['atmId']);
+              if (aid.isEmpty) continue;
+              final bc = pick(t, ['barcode']);
+              final sn = pick(t, ['serialNo', 'serial', 'serialNumber']);
+              if (bc.toLowerCase().contains(ql) ||
+                  sn.toLowerCase().contains(ql)) {
+                hits.putIfAbsent(aid, () => bc);
+              }
+              if (hits.length >= 20) break;
+            }
+            if (hits.isEmpty) return <Map<String, dynamic>>[];
+            final ad = await Api.get('/atms?limit=500');
+            final out = <Map<String, dynamic>>[];
+            for (final e in asList(ad)) {
+              final m = Map<String, dynamic>.from(e);
+              final id = pick(m, ['atmId']);
+              if (hits.containsKey(id)) {
+                m['_matchBarcode'] = hits[id]!;
+                out.add(m);
+              }
+            }
+            return out;
+          },
           onTapItem: (ctx, m) => Navigator.push(
             ctx,
             MaterialPageRoute(builder: (_) => AtmIssueHub(pick(m, ['atmId']))),
@@ -1245,8 +1280,33 @@ class AtmTerminalTree extends StatefulWidget {
 class _AtmTerminalTreeState extends State<AtmTerminalTree> {
   late Future<dynamic> _f = _load();
 
-  Future<dynamic> _load() =>
-      Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
+  Future<dynamic> _load() async {
+    final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
+    if (d is! Map) return d;
+    try {
+      final cur = d['terminals'] is List
+          ? asList(d['terminals'])
+          : <Map<String, dynamic>>[];
+      final have = {for (final t in cur) pick(t, ['barcode'])};
+      final td = await Api.get('/terminals?limit=5000');
+      final extra = <Map<String, dynamic>>[];
+      for (final e in asList(td)) {
+        final m = Map<String, dynamic>.from(e);
+        if (pick(m, ['atmId']) != widget.atmId) continue;
+        if (pick(m, ['state']).toLowerCase() != 'ma') continue;
+        final bc = pick(m, ['barcode']);
+        if (bc.isEmpty || have.contains(bc)) continue;
+        extra.add(m);
+      }
+      if (extra.isNotEmpty) {
+        final out = Map<String, dynamic>.from(d);
+        out['terminals'] = [...cur, ...extra];
+        return out;
+      }
+    } catch (_) {}
+    return d;
+  }
+
   void _reload() => setState(() {
         _f = _load();
       });
@@ -1315,6 +1375,7 @@ class _TerminalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = pal(context);
     final barcode = pick(t, ['barcode']);
+    final isMa = pick(t, ['state']).toLowerCase() == 'ma';
     final sub = [
       pick(t, ['typeName']),
       pick(t, ['model']),
@@ -1330,7 +1391,21 @@ class _TerminalTile extends StatelessWidget {
         subtitle: sub.isEmpty
             ? null
             : Text(sub, style: TextStyle(color: p.mut, fontSize: 13)),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (isMa)
+            Container(
+              margin: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.18),
+                border: Border.all(color: Colors.amber),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text('MA · ກຳລັງສ້ອມ',
+                  style: TextStyle(fontSize: 12)),
+            ),
+          const Icon(Icons.chevron_right),
+        ]),
         onTap: () => openTerminalInfo(
           context,
           {'atmId': atmId, 'state': kInUse, ...t},

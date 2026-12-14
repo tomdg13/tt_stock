@@ -28,10 +28,127 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
   final _sc = TextEditingController();
   String _s = '';
   bool _full = false;
+  final Map<Map<String, dynamic>, TextEditingController> _bqC = {};
+
+  TextEditingController _bqCtl(Map<String, dynamic> x) {
+    final c = _bqC.putIfAbsent(x, () => TextEditingController());
+    final b = x['buyQty'];
+    final bv = b is num ? b : num.tryParse('${b ?? ''}');
+    if (num.tryParse(c.text.trim()) != bv) {
+      c.text = bv == null ? '' : _q(bv);
+    }
+    return c;
+  }
+
+  Widget _qtyBox(Map<String, dynamic> x) {
+    return SizedBox(
+      width: 96,
+      child: Focus(
+        onFocusChange: (f) {
+          if (!f) widget.onSave();
+        },
+        child: TextField(
+          controller: _bqCtl(x),
+          textAlign: TextAlign.right,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.primary),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'ຊື້',
+            suffixText: '${x['unit'] ?? ''}',
+            border: const OutlineInputBorder(),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          ),
+          onChanged: (t) {
+            final v = num.tryParse(t.trim());
+            setState(() {
+              if (v == null) {
+                x.remove('buyQty');
+              } else {
+                x['buyQty'] = v;
+              }
+            });
+          },
+          onSubmitted: (_) => widget.onSave(),
+        ),
+      ),
+    );
+  }
+
+  Map<String, Map<String, dynamic>> _lp = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrices();
+  }
+
+  Future<void> _loadPrices() async {
+    final ids = widget.items
+        .map((x) => int.tryParse('${x['productId'] ?? ''}'))
+        .whereType<int>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    try {
+      final d = await Api.get('/stock/buy-plan-prices?ids=${ids.join(',')}');
+      final list = d is List
+          ? d
+          : (d is Map && d['data'] is List ? d['data'] as List : const []);
+      final m = <String, Map<String, dynamic>>{};
+      for (final r in list) {
+        final x = Map<String, dynamic>.from(r as Map);
+        m['${x['productId']}'] = x;
+      }
+      if (mounted) setState(() => _lp = m);
+    } catch (_) {}
+  }
+
+  Map<String, dynamic>? _price(Map<String, dynamic> r) =>
+      _lp['${r['productId'] ?? ''}'];
+
+  num? _line(Map<String, dynamic> r) {
+    final p = _price(r);
+    if (p == null || r['buyQty'] == null) return null;
+    return num0(p['lastPrice']) * num0(r['buyQty']);
+  }
+
+  String _money(num v) {
+    final neg = v < 0;
+    final a = v.abs();
+    final s = a.toStringAsFixed(a % 1 == 0 ? 0 : 2);
+    final parts = s.split('.');
+    final d = parts[0];
+    final b = StringBuffer();
+    for (var i = 0; i < d.length; i++) {
+      if (i > 0 && (d.length - i) % 3 == 0) b.write(',');
+      b.write(d[i]);
+    }
+    return '${neg ? '-' : ''}$b${parts.length > 1 ? '.${parts[1]}' : ''}';
+  }
+
+  Widget _priceCell(Map<String, dynamic> r) {
+    final p = _price(r);
+    if (p == null) return const Text('-');
+    return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(_money(num0(p['lastPrice']))),
+          Text('${p['lastPoNo'] ?? ''}',
+              style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ]);
+  }
 
   @override
   void dispose() {
     _sc.dispose();
+    for (final c in _bqC.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -131,6 +248,7 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
       applyPlanPick(widget.items, r);
     });
     await widget.onSave();
+    _loadPrices();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
@@ -218,10 +336,11 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
   }
 
   Future<void> _addMore() async {
-    final pool = widget.items.where((x) => x['done'] == true ? false : true).toList();
+    final pool =
+        widget.items.where((x) => x['done'] == true ? false : true).toList();
     if (pool.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ຕິກຄົບທຸກລາຍການແລ້ວ')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('ຕິກຄົບທຸກລາຍການແລ້ວ')));
       return;
     }
     final r = await Navigator.of(context).push<List<Map<String, dynamic>>>(
@@ -236,8 +355,8 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
     });
     await widget.onSave();
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('ເພີ່ມແລ້ວ ${r.length} ລາຍການ')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ເພີ່ມແລ້ວ ${r.length} ລາຍການ')));
     }
   }
 
@@ -253,8 +372,13 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('ຕ້ອງຊື້ ${_cell({'v': must}, 'v')}   ສະຕັອກ ${_cell(x, 'stock')}'),
+              Text('ຕ້ອງຊື້ ${_cell({
+                    'v': must
+                  }, 'v')}   ສະຕັອກ ${_cell(x, 'stock')}'),
               Text('ໃຊ້ ${_cell(x, 'used')}   ຊື້ຕົວຈິງ (PO) ${_poCell(x)}'),
+              if (_price(x) != null)
+                Text(
+                    'ລາຄາຫຼ້າສຸດ ${_money(num0(_price(x)!['lastPrice']))} • ${_price(x)!['lastPoNo'] ?? ''} • ${_price(x)!['lastPoDate'] ?? ''}'),
               const SizedBox(height: 8),
               TextField(
                   controller: c,
@@ -266,8 +390,7 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
             ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(d),
-              child: const Text('ຍົກເລີກ')),
+              onPressed: () => Navigator.pop(d), child: const Text('ຍົກເລີກ')),
           FilledButton(
               onPressed: () => Navigator.pop(d, c.text),
               child: const Text('ຕົກລົງ')),
@@ -305,12 +428,13 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
       if (_full) const DataColumn(label: Text('ໃຊ້'), numeric: true),
       const DataColumn(label: Text('ຕ້ອງຊື້'), numeric: true),
       const DataColumn(label: Text('ໜ່ວຍ')),
-      if (_full)
-        const DataColumn(label: Text('ຊື້ຕົວຈິງ (PO)'), numeric: true),
+      if (_full) const DataColumn(label: Text('ຊື້ຕົວຈິງ (PO)'), numeric: true),
       if (_full) const DataColumn(label: Text('ຊື້ມາແລ້ວ'), numeric: true),
-      const DataColumn(label: Text('ຊື້ແຜນນີ້'), numeric: true),
+      const DataColumn(label: Text('ລາຄາຫຼ້າສຸດ'), numeric: true),
+      const DataColumn(label: Text('ລວມເງິນ'), numeric: true),
       if (_full) const DataColumn(label: Text('brand')),
       if (_full) const DataColumn(label: Text('ທີ່ເກັບ')),
+      const DataColumn(label: Text('ຊື້ແຜນນີ້')),
     ];
   }
 
@@ -320,21 +444,24 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
       DataCell(_thumb('${r['imageUrl'] ?? ''}')),
       DataCell(ConstrainedBox(
           constraints: BoxConstraints(maxWidth: _full ? 200 : 170),
-          child: Text(_nm(r),
-              maxLines: 3, overflow: TextOverflow.ellipsis))),
+          child: Text(_nm(r), maxLines: 3, overflow: TextOverflow.ellipsis))),
       if (_full) DataCell(Text(_cell(r, 'stock'))),
       if (_full) DataCell(Text(_cell(r, 'counted'))),
       if (_full) DataCell(Text(_cell(r, 'used'))),
-      DataCell(Text(r['isNew'] == true ? '-' : (r['must'] == null ? _cell(r, 'qty') : _cell(r, 'must')),
+      DataCell(Text(
+          r['isNew'] == true
+              ? '-'
+              : (r['must'] == null ? _cell(r, 'qty') : _cell(r, 'must')),
           style: const TextStyle(fontWeight: FontWeight.w700))),
       DataCell(Text('${r['unit'] ?? ''}')),
       if (_full) DataCell(Text(_poCell(r))),
       if (_full)
         DataCell(Text(num0(r['other']) == 0 ? '-' : _cell(r, 'other'))),
-      DataCell(Text(_cell(r, 'buyQty'),
-          style: TextStyle(fontWeight: FontWeight.w700, color: cs.primary))),
+      DataCell(_priceCell(r)),
+      DataCell(Text(_line(r) == null ? '-' : _money(_line(r)!))),
       if (_full) DataCell(Text('${r['brand'] ?? ''}')),
       if (_full) DataCell(Text('${r['bin'] ?? ''}')),
+      DataCell(_qtyBox(r)),
     ]);
   }
 
@@ -354,11 +481,19 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
     }).toList();
     var total = 0.0;
     var filled = 0;
+    var money = 0.0;
+    var priced = 0;
     for (final r in rows) {
       if (r['buyQty'] == null) continue;
       total += num0(r['buyQty']).toDouble();
       filled++;
+      final ln = _line(r);
+      if (ln != null) {
+        money += ln.toDouble();
+        priced++;
+      }
     }
+    final moneyTxt = priced == 0 ? '' : ' • ລວມເງິນ ${_money(money)}';
     final shownTxt =
         _s.isEmpty ? '' : ' • ສະແດງ ${shown.length}/${rows.length}';
     return Scaffold(
@@ -408,9 +543,8 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
         Expanded(
           child: shown.isEmpty
               ? Center(
-                  child: Text(rows.isEmpty
-                      ? 'ຍັງບໍ່ມີລາຍການທີ່ຕິກ'
-                      : 'ບໍ່ພົບລາຍການ'))
+                  child: Text(
+                      rows.isEmpty ? 'ຍັງບໍ່ມີລາຍການທີ່ຕິກ' : 'ບໍ່ພົບລາຍການ'))
               : SingleChildScrollView(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -432,7 +566,7 @@ class _PlanCheckedPageState extends State<PlanCheckedPage> {
       ]),
       bottomNavigationBar: PlanBar(
         summary:
-            'ລວມ ${rows.length} ລາຍການ • ໃສ່ແລ້ວ $filled • ຊື້ແຜນນີ້ ${_q(total)}$shownTxt',
+            'ລວມ ${rows.length} ລາຍການ • ໃສ່ແລ້ວ $filled • ຊື້ແຜນນີ້ ${_q(total)}$moneyTxt$shownTxt',
         onSave: widget.onSave,
         onExport: widget.onExport,
         onPdf: () => pickPlanPdf(context, widget.plan, widget.items),

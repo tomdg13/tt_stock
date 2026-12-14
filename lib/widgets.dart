@@ -163,6 +163,7 @@ class ListPage extends StatefulWidget {
   final ValueNotifier<int>? reloadSignal;
   final Widget Function(BuildContext, Map<String, dynamic>)? rowActions;
   final bool Function(Map<String, dynamic>)? rowFilter;
+  final Future<List<Map<String, dynamic>>> Function(String)? extraSearch;
 
   const ListPage({
     super.key,
@@ -180,6 +181,7 @@ class ListPage extends StatefulWidget {
     this.reloadSignal,
     this.rowActions,
     this.rowFilter,
+    this.extraSearch,
   });
 
   @override
@@ -190,7 +192,7 @@ class _ListPageState extends State<ListPage> {
   final _q = TextEditingController();
   late Future<dynamic> _f = _load();
 
-  Future<dynamic> _load() {
+  Future<dynamic> _load() async {
     final parts = <String>[
       if (widget.searchable && _q.text.trim().isNotEmpty)
         'q=${Uri.encodeQueryComponent(_q.text.trim())}',
@@ -199,7 +201,24 @@ class _ListPageState extends State<ListPage> {
     final qs = parts.isEmpty
         ? ''
         : '${widget.path.contains('?') ? '&' : '?'}${parts.join('&')}';
-    return Api.get('${widget.path}$qs');
+    final base = await Api.get('${widget.path}$qs');
+    final qq = _q.text.trim();
+    final xs = widget.extraSearch;
+    if (xs == null || qq.isEmpty) return base;
+    try {
+      final extra = await xs(qq);
+      if (extra.isEmpty) return base;
+      final list = [
+        for (final e in asList(base)) Map<String, dynamic>.from(e)
+      ];
+      final have = {for (final m in list) pick(m, ['atmId'])};
+      for (final e in extra.reversed) {
+        if (!have.contains(pick(e, ['atmId']))) list.insert(0, e);
+      }
+      return list;
+    } catch (_) {
+      return base;
+    }
   }
 
   void _reload() => setState(() {

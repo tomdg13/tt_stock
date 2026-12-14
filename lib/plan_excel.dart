@@ -71,7 +71,33 @@ Future<Map<String, _Thumb>> _loadThumbs(Set<String> urls) async {
   return out;
 }
 
+Future<Map<String, Map<String, dynamic>>> _loadPrices(
+    List<Map<String, dynamic>> sel) async {
+  final ids = sel
+      .map((x) => int.tryParse('${x['productId'] ?? ''}'))
+      .whereType<int>()
+      .toSet()
+      .toList();
+  final m = <String, Map<String, dynamic>>{};
+  if (ids.isEmpty) return m;
+  try {
+    final d = await Api.get('/stock/buy-plan-prices?ids=${ids.join(',')}');
+    final list = d is List
+        ? d
+        : (d is Map && d['data'] is List ? d['data'] as List : const []);
+    for (final r in list) {
+      final x = Map<String, dynamic>.from(r as Map);
+      m['${x['productId']}'] = x;
+    }
+  } catch (e) {
+    debugPrint('[PLANXL] prices failed: $e');
+  }
+  return m;
+}
+
 Object _qty(num v) => v % 1 == 0 ? v.toInt() : v.toDouble();
+
+Object _money(num v) => _qty((v * 100).round() / 100);
 
 Object _numCell(dynamic v) => v is num ? _qty(v) : '-';
 
@@ -108,6 +134,7 @@ Future<void> exportPlanXlsx(
     if (u.isNotEmpty) urls.add(u);
   }
   final thumbs = await _loadThumbs(urls);
+  final prices = await _loadPrices(sel);
   debugPrint('[PLANXL] images ${thumbs.length}/${urls.length}');
 
   final rows = <List<Object>>[];
@@ -150,9 +177,13 @@ Future<void> exportPlanXlsx(
     'ຕ້ອງຊື້',
     if (_withOther) 'ຊື້ມາແລ້ວ',
     'ຊື້ແຜນນີ້',
+    'ລາຄາຫຼ້າສຸດ',
+    'PO',
+    'ລວມເງິນ',
   ], b: true);
 
   var sumMust = 0.0;
+  var sumMoney = 0.0;
   var sumBuy = 0.0;
   var no = 0;
   for (var i = 0; i < sel.length; i++) {
@@ -177,6 +208,11 @@ Future<void> exportPlanXlsx(
     if (must is num) sumMust += must.toDouble();
     final buy = x['buyQty'];
     if (buy is num) sumBuy += buy.toDouble();
+    final lp = prices['${x['productId'] ?? ''}'];
+    final pr = lp == null ? null : lp['lastPrice'];
+    final num? pv = pr is num ? pr : num.tryParse('${pr ?? ''}');
+    final num? line = (pv != null && buy is num) ? pv * buy : null;
+    if (line != null) sumMoney += line.toDouble();
     tr[rows.length] = 1;
     add(<Object>[
       no,
@@ -188,6 +224,9 @@ Future<void> exportPlanXlsx(
       _numCell(must),
       if (_withOther) _posCell(x['other']),
       _numCell(buy),
+      pv == null ? '-' : _money(pv),
+      lp == null ? '-' : '${lp['lastPoNo'] ?? ''}',
+      line == null ? '-' : _money(line),
     ]);
   }
 
@@ -202,6 +241,9 @@ Future<void> exportPlanXlsx(
     _qty(sumMust),
     if (_withOther) '',
     _qty(sumBuy),
+    '',
+    '',
+    _money(sumMoney),
   ], b: true);
 
   add(<Object>[]);
@@ -214,7 +256,7 @@ Future<void> exportPlanXlsx(
   add(<Object>[]);
   add(<Object>[]);
 
-  final widths = <double>[8, 12, 70, 10, 12, 10, 10, if (_withOther) 12, 12];
+  final widths = <double>[8, 12, 70, 10, 12, 10, 10, if (_withOther) 12, 12, 14, 12, 16];
   final fileName = 'buyplan_${n.year}${_two(n.month)}${_two(n.day)}.xlsx';
   await sharePoXlsx(
     fileName: fileName,
@@ -224,8 +266,8 @@ Future<void> exportPlanXlsx(
     images: images,
     rowHeights: heights,
     tableRows: tr,
-    tableCols: _withOther ? 9 : 8,
+    tableCols: _withOther ? 12 : 11,
     leftCols: const {2},
-    boldCols: _withOther ? const {6, 8} : const {6, 7},
+    boldCols: _withOther ? const {6, 8, 11} : const {6, 7, 10},
   );
 }
