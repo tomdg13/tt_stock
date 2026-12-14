@@ -1,9 +1,9 @@
-import 'type_image.dart' show typeThumb;
 import 'image_search.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'product_images.dart';
 import 'theme.dart';
+import 'type_image.dart';
 
 /// First non-empty value among [keys], as text.
 String pick(Map m, List<String> keys) {
