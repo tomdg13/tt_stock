@@ -110,6 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     try {
       await Api.login(cred.phone, cred.pin);
+      await _loadModelNames();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -159,6 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
             false;
       }
       await Api.login(ph, pn);
+      await _loadModelNames();
       if (saveBio) await BiometricService.enable(ph, pn);
     } catch (e) {
       if (mounted) {
