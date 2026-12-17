@@ -1,4 +1,4 @@
-import 'barcode_setup_page.dart';
+import 'atm_edit.dart'; import 'part_status_chip.dart'; import 'barcode_setup_page.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'po_report_page.dart';
 import 'report_atm_parts.dart';
@@ -1090,8 +1090,8 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
   // searchable list of terminals that are not In Use, with add / edit / delete
   Future<Map<String, dynamic>?> _pickTerminal({String? typeId}) {
     final extra = typeId == null
-        ? 'limit=500'
-        : 'limit=500&typeId=${Uri.encodeQueryComponent(typeId)}';
+        ? 'limit=5000'
+        : 'limit=5000&typeId=${Uri.encodeQueryComponent(typeId)}';
     final spec = crudSpec('terms');
     final canEdit = spec != null && spec.canWrite;
     final sig = ValueNotifier<int>(0);
@@ -1227,6 +1227,7 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => WithdrawBillListPage(atmId: atmId)))),
+              if (canAdd) _act(Icons.edit_outlined, "ແກ້ໄຂຕູ້", () async { final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => AtmEditPage(atmId))); if (ok == true && mounted) setState(() { _rev++; }); }),
             ]),
           ]),
         ),
@@ -1411,7 +1412,6 @@ class _TerminalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = pal(context);
     final barcode = pick(t, ['barcode']);
-    final isMa = pick(t, ['state']).toLowerCase() == 'ma';
     final sub = [
       pick(t, ['typeName']),
       pick(t, ['model']),
@@ -1428,19 +1428,7 @@ class _TerminalTile extends StatelessWidget {
             ? null
             : Text(sub, style: TextStyle(color: p.mut, fontSize: 13)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (isMa)
-            Container(
-              margin: const EdgeInsets.only(right: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.18),
-                border: Border.all(color: Colors.amber),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child:
-                  const Text('MA · ກຳລັງສ້ອມ', style: TextStyle(fontSize: 12)),
-            ),
-          const Icon(Icons.chevron_right),
+          PartStatusChip(t, atmId: atmId, onChanged: onChanged), const Icon(Icons.chevron_right),
         ]),
         onTap: () => openTerminalInfo(
           context,

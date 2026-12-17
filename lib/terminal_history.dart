@@ -1,4 +1,4 @@
-// History of an ATM (all its terminals) or of one terminal:
+import 'type_image.dart'; // History of an ATM (all its terminals) or of one terminal:
 // status changes (In Use / MA / Ready ...) + spare parts used / installed / removed.
 // Uses existing routes: GET /atms/:id, GET /terminals/:barcode (activities) and GET /install/log.
 import 'package:flutter/material.dart';
@@ -31,7 +31,7 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   late Future<List<_Ev>> _f = _load();
   late String _filter = widget.initialFilter;
-  bool _asTable = true;
+  bool _asTable = true; String _stFilter = ''; List<Map<String, dynamic>> _stays = [];
   final Map<String, String> _atmLoc = {};
 
   bool get _byAtm => widget.atmId != null;
@@ -64,12 +64,25 @@ class _HistoryPageState extends State<HistoryPage> {
         base is Map ? asList(base['activities']) : <Map<String, dynamic>>[];
     final logs = asList(results[1]);
     final ev = <_Ev>[];
+    if (_byAtm && base is Map) { _stays = asList(base["stays"]);
+      String d(DateTime? v) =>
+          v == null ? '-' : v.toLocal().toString().substring(0, 16);
+      for (final x in asList(base['stays'])) {
+        final out = DateTime.tryParse(pick(x, ['dateOut']));
+        if (out == null) continue;
+        final into = DateTime.tryParse(pick(x, ['dateIn']));
+        final next = pick(x, ['nextStatus']);
+        ev.add(_Ev(out, 'status', 'ເອົາອອກ  ·  ${pick(x, ['tidBarcode'])}',
+            'ເຂົ້າ ${d(into)} → ອອກ ${d(out)} · $next',
+            status: next, atm: _id, id: ''));
+      }
+    }
     for (final a in acts) {
       final st = pick(a, ['status']);
       final bc = pick(a, ['tidBarcode', 'barcode']);
       final atm = pick(a, ['atmId']);
       final title =
-          _byAtm ? '$st  ·  $bc' : (atm.isEmpty ? st : '$st  ·  ATM $atm');
+          _byAtm ? (st == "In Use" ? "ເອົາເຂົ້າ  ·  $bc" : "$st  ·  $bc") : (atm.isEmpty ? st : '$st  ·  ATM $atm');
       final remark = pick(a, ['remark', 'equipmentList']).trim();
       ev.add(_Ev(DateTime.tryParse(pick(a, ['activityDate'])), 'status', title,
           remark,
@@ -173,6 +186,76 @@ class _HistoryPageState extends State<HistoryPage> {
                 WithdrawBillListPage(barcode: _id, highlightNo: e.bill)));
   }
 
+  String _stOf(Map<String, dynamic> r) =>
+      pick(r, ['dateOut']).isEmpty ? 'In Use' : pick(r, ['nextStatus']);
+
+  Widget _stChips() {
+    int count(String s) => _stays.where((r) => _stOf(r) == s).length;
+    final names = [
+      '',
+      'In Use',
+      'Ready',
+      'MA',
+      for (final s in ['No Use', 'Removed'])
+        if (count(s) > 0) s,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final s in names)
+          ChoiceChip(
+            label: Text(s.isEmpty
+                ? 'ທັງໝົດ (${_stays.length})'
+                : '$s (${count(s)})'),
+            selected: _stFilter == s,
+            onSelected: (_) => setState(() => _stFilter = s),
+          ),
+      ]),
+    );
+  }
+
+  Widget _stayTable() {
+    String d(String s) {
+      final v = DateTime.tryParse(s);
+      return v == null ? '-' : v.toLocal().toString().substring(0, 16);
+    }
+
+    const hs = TextStyle(fontWeight: FontWeight.w700, fontSize: 12);
+    const cs = TextStyle(fontSize: 12);
+    final rows = _stays.where((r) => _stFilter.isEmpty || _stOf(r) == _stFilter).toList()
+      ..sort((a, b) => pick(b, ['dateIn']).compareTo(pick(a, ['dateIn'])));
+    return cardBox(
+      context,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 24, dataRowMinHeight: 52, dataRowMaxHeight: 56,
+          horizontalMargin: 10,
+          columns: const [
+            DataColumn(label: Text('Terminal', style: hs)),
+            DataColumn(label: Text('ເອົາເຂົ້າ', style: hs)),
+            DataColumn(label: Text('ເອົາອອກ', style: hs)),
+            DataColumn(label: Text('ສະຖານະ', style: hs)),
+          ],
+          rows: [
+            for (final r in rows)
+              DataRow(cells: [
+                DataCell(Row(mainAxisSize: MainAxisSize.min, children: [typeThumb(context, pick(r, ['typeImage']), size: 40), const SizedBox(width: 8), Text(pick(r, ['tidBarcode']), style: cs)])),
+                DataCell(Text(d(pick(r, ['dateIn'])), style: cs)),
+                DataCell(Text(d(pick(r, ['dateOut'])), style: cs)),
+                DataCell(Text(
+                    pick(r, ['dateOut']).isEmpty
+                        ? 'In Use'
+                        : pick(r, ['nextStatus']),
+                    style: cs)),
+              ]),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _cycleTable(List<_Cycle> rows) {
     String d(DateTime? v) {
       if (v == null) return '-';
@@ -270,7 +353,6 @@ class _HistoryPageState extends State<HistoryPage> {
       appBar: AppBar(
         title: Text('ປະຫວັດ · $_id'),
         actions: [
-          if (!_byAtm)
             IconButton(
               tooltip: _asTable ? 'ເບິ່ງແບບລາຍການ' : 'ເບິ່ງແບບຕາຕະລາງ',
               icon: Icon(_asTable
@@ -301,7 +383,7 @@ class _HistoryPageState extends State<HistoryPage> {
               if (s.hasError) return ErrorView(s.error!, _reload);
               final all = s.data ?? <_Ev>[];
               final cyc = _byAtm ? <_Cycle>[] : _cycles(all);
-              final tableOn = cyc.isNotEmpty &&
+              final tableOn = (cyc.isNotEmpty || (_byAtm && _stays.isNotEmpty)) &&
                   _asTable &&
                   (_filter == 'all' || _filter == 'status');
               final items = all.where((e) {
@@ -321,7 +403,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         itemCount: items.length + (tableOn ? 1 : 0),
                         itemBuilder: (_, i) {
-                          if (tableOn && i == 0) return _cycleTable(cyc);
+                          if (tableOn && i == 0) return _byAtm ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_stChips(), _stayTable()]) : _cycleTable(cyc);
                           final e = items[tableOn ? i - 1 : i];
                           return cardBox(
                             context,

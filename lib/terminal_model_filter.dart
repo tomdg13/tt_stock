@@ -62,7 +62,7 @@ class _ModelFilterBodyState extends State<ModelFilterBody> {
         if (hay.isNotEmpty) {
           for (final r in list) {
             final nm = _n(pick(r, ['name']));
-            if (nm.isNotEmpty && hay.contains(nm)) _sel.add(nm);
+            final lg = _n(pick(r, ["legacyName"])); if (nm.isNotEmpty && (hay.contains(nm) || (lg.isNotEmpty && hay.contains(lg)))) _sel.add(nm);
           }
         }
       });
@@ -75,7 +75,7 @@ class _ModelFilterBodyState extends State<ModelFilterBody> {
       pick(m, ['modelName', 'model']),
       pick(m, ['serial'])
     ].join(' '));
-    return _sel.any((x) => t.contains(x));
+    final keys = [..._sel, for (final r in _models) if (_sel.contains(_n(pick(r, ["name"])))) _n(pick(r, ["legacyName"]))]; return keys.any((x) => x.isNotEmpty && t.contains(x));
   }
 
   @override

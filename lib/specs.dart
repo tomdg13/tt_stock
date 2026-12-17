@@ -399,7 +399,7 @@ CrudSpec? crudSpec(String key) {
         fields: const [
           FieldSpec('barcode', 'Barcode', required: true, onlyAdd: true),
           FieldSpec('typeId', 'ປະເພດ (ເວັ້ນວ່າງ = ຫາຈາກ prefix)',
-              type: FT.select, optionsPath: '/terminal-types'),
+              type: FT.select, optionsPath: '/terminal-types', optionValue: 'typeId', imageKey: 'imageFile'),
         ],
       );
     case 'actrep':

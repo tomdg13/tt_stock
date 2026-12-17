@@ -32,7 +32,7 @@ Widget _optThumb(String raw, {double size = 34}) {
   if (url.isEmpty) return ph;
   return ClipRRect(
     borderRadius: BorderRadius.circular(6),
-    child: Image.network(url,
+    child: Image.network(url, webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         width: size,
         height: size,
         fit: BoxFit.cover,
@@ -549,7 +549,7 @@ class _CrudFormState extends State<CrudForm> {
               final im = <String, String>{};
               final ms = <String, Set<String>>{};
               for (final r in asList(d)) {
-                final id = '${r[f.optionValue] ?? r['id'] ?? ''}';
+                final id = '${r[f.optionValue] ?? r['id'] ?? r['typeId'] ?? ''}';
                 var img = '${r[f.imageKey!] ?? ''}';
                 if (img.isNotEmpty && !img.startsWith('/') && !img.startsWith('http')) {
                   final fo = f.optionsPath!.contains('brands')
