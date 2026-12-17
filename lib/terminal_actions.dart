@@ -714,8 +714,9 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                   if (canManage)
                     act(Icons.link_off, 'ເອົາອອກ',
                         (_busy || !inUse) ? null : () => _removeFromAtm(m)),
-                  act(Icons.print_outlined, 'ພິມ Barcode',
-                      () => printTerminalBarcode(context, m)),
+                  if (canManage || Api.can('REPORT_VIEW'))
+                    act(Icons.print_outlined, 'ພິມ Barcode',
+                        () => printTerminalBarcode(context, m)),
                   act(
                       Icons.history,
                       'ປະຫວັດ',
