@@ -92,10 +92,10 @@ const menuGroups = <MenuGroup>[
   ]),
   MenuGroup('ຜູ້ໃຊ້ ແລະ ສາຂາ (Admin)', [
     MenuItemDef('users', 'ຜູ້ໃຊ້', Icons.group_outlined, ['USER_MANAGE']),
-    MenuItemDef('roles', 'ບົດບາດ (Role)', Icons.badge_outlined),
+    MenuItemDef('roles', 'ບົດບາດ (Role)', Icons.badge_outlined, ['ROLE_MANAGE']),
     MenuItemDef(
         'funcs', 'ຟັງຊັນ (Function)', Icons.key_outlined, ['ROLE_MANAGE']),
-    MenuItemDef('branches', 'ສາຂາ', Icons.apartment_outlined),
+    MenuItemDef('branches', 'ສາຂາ', Icons.apartment_outlined, ['BRANCH_MANAGE']),
   ]),
 ];
 

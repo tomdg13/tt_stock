@@ -1,3 +1,4 @@
+import 'dash_groups.dart';
 import 'atm_export.dart';
 import 'atm_edit.dart';
 import 'part_status_chip.dart';
@@ -1473,7 +1474,6 @@ class DashMenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final items = <_DashMenuItem>[
       if (Api.can('STOCK_VIEW'))
         _DashMenuItem(Icons.photo_camera_outlined, 'ຖ່າຍຮູບເລກຕູ້ ATM',
@@ -1540,48 +1540,9 @@ class DashMenuScreen extends StatelessWidget {
     if (MediaQuery.of(context).size.width <= 0) {
       return const SizedBox.shrink();
     }
-    final wide = MediaQuery.of(context).size.width >= 600;
-    return GridView(
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: wide ? 150 : 80,
-        mainAxisExtent: 118,
-        mainAxisSpacing: 12,
-      ),
-      padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
-      children: [
-        for (final it in items)
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: it.onTap,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: cs.surface,
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Icon(it.icon,
-                      size: 30,
-                      color: cs.brightness == Brightness.dark
-                          ? Color.alphaBlend(
-                              Colors.white.withValues(alpha: 0.28), it.color)
-                          : it.color),
-                ),
-                const SizedBox(height: 8),
-                Text(it.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13)),
-              ],
-            ),
-          ),
-      ],
-    );
+    return DashGroups([
+      for (final it in items) DashEntry(it.icon, it.label, it.color, it.onTap)
+    ]);
   }
 }
 

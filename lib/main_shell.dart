@@ -73,7 +73,7 @@ class _ShellBarState extends State<ShellBar> {
       items.add(const NavigationDestination(
           icon: Icon(Icons.inventory_2_outlined), label: 'ເບີກອາໄຫຼ່'));
     }
-    if (Api.can('STOCK_VIEW') || Api.can('REPORT_VIEW')) {
+    if (Api.can('REPORT_VIEW')) {
       pages.add(2);
       items.add(const NavigationDestination(
           icon: Icon(Icons.history_outlined), label: 'ປະຫວັດ'));
