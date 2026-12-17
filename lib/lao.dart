@@ -145,7 +145,18 @@ class PermPage {
 }
 
 const permPages = <PermPage>[
-  PermPage('ພາບລວມ / ປະຫວັດ / ລາຍງານ', view: ['REPORT_VIEW']),
+  PermPage('ພາບລວມ / ປະຫວັດ', view: ['REPORT_VIEW']),
+  PermPage('ຖ່າຍຮູບເລກຕູ້ ATM', view: ['CAMERA_VIEW']),
+  PermPage('ຄາດການຊື້ອາໄຫຼ່', view: ['FORECAST_VIEW']),
+  PermPage('ຄົ້ນຫາ', view: ['SEARCH_VIEW']),
+  PermPage('ງົບປະມານ', view: ['BUDGET_VIEW'], edit: ['BUDGET_EDIT'], del: ['BUDGET_DELETE']),
+  PermPage('ຕັ້ງຄ່າ Barcode', view: ['BARCODE_VIEW']),
+  PermPage('1 · ລາຍງານສະຕັອກ', view: ['RPT_STOCK']),
+  PermPage('2 · ຕູ້ ATM ທີ່ປ່ຽນອາໄຫຼ່', view: ['RPT_ATM']),
+  PermPage('3 · ລາຍງານໂອນອາໄຫຼ່', view: ['RPT_TRANSFER']),
+  PermPage('4 · ລາຍງານການນຳໃຊ້ອາໄຫຼ່', view: ['RPT_USAGE']),
+  PermPage('5 · ລາຍງານລາຄາອາໄຫຼ່', view: ['RPT_PRICE']),
+  PermPage('6 · ລາຍງານອາໄຫຼ່ (PO)', view: ['RPT_PO']),
   PermPage('ສະຕັອກ / ສິນຄ້າ / Serial / ຕູ້ ATM', view: ['STOCK_VIEW']),
   PermPage('ຮັບເຂົ້າ', edit: ['RECEIVE']),
   PermPage('ເອົາອອກ', edit: ['ISSUE']),

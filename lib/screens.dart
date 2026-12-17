@@ -1,4 +1,3 @@
-import 'dash_groups.dart';
 import 'atm_export.dart';
 import 'atm_edit.dart';
 import 'part_status_chip.dart';
@@ -722,20 +721,20 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Export Excel',
               onPressed: () => exportAtmTerminalsExcel(context),
             ),
-          if (_key != 'dash' && Api.can('STOCK_VIEW'))
+          if (_key != 'dash' && Api.can('CAMERA_VIEW'))
             IconButton(
               icon: const Icon(Icons.photo_camera_outlined),
               tooltip: 'ຖ່າຍຮູບເລກຕູ້ ATM',
               onPressed: () => openAtmFromPhoto(context),
             ),
-          if (_key != 'dash' && Api.can('STOCK_VIEW'))
+          if (_key != 'dash' && Api.can('FORECAST_VIEW'))
             IconButton(
               icon: const Icon(Icons.trending_up),
               tooltip: 'ຄາດການຊື້ອາໄຫຼ່',
               onPressed: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const ForecastPage())),
             ),
-          if (_key != 'dash' && Api.can('STOCK_VIEW'))
+          if (_key != 'dash' && Api.can('SEARCH_VIEW'))
             IconButton(
               icon: const Icon(Icons.search),
               tooltip: 'ຄົ້ນຫາ',
@@ -1474,32 +1473,33 @@ class DashMenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final items = <_DashMenuItem>[
-      if (Api.can('STOCK_VIEW'))
+      if (Api.can('CAMERA_VIEW'))
         _DashMenuItem(Icons.photo_camera_outlined, 'ຖ່າຍຮູບເລກຕູ້ ATM',
             Colors.blue, () => openAtmFromPhoto(context)),
-      if (Api.can('STOCK_VIEW'))
+      if (Api.can('FORECAST_VIEW'))
         _DashMenuItem(
             Icons.trending_up,
             'ຄາດການຊື້ອາໄຫຼ່',
             Colors.teal,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const ForecastPage()))),
-      if (Api.can('STOCK_VIEW'))
+      if (Api.can('SEARCH_VIEW'))
         _DashMenuItem(
             Icons.search,
             'ຄົ້ນຫາ',
             Colors.deepOrange,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const SearchScreen()))),
-      if (Api.can('REPORT_VIEW'))
+      if (Api.can('RPT_STOCK') || Api.can('RPT_ATM') || Api.can('RPT_TRANSFER') || Api.can('RPT_USAGE') || Api.can('RPT_PRICE') || Api.can('RPT_PO'))
         _DashMenuItem(
             Icons.assessment_outlined,
             'ລາຍງານ',
             Colors.purple,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const ReportsScreen()))),
-      if (Api.can('STOCK_VIEW'))
+      if (Api.can('BUDGET_VIEW'))
         _DashMenuItem(
             Icons.account_balance_wallet_outlined,
             'ງົບປະມານ',
@@ -1529,7 +1529,7 @@ class DashMenuScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                     builder: (_) => const WithdrawBillListPage()))),
-      if (Api.can('RECEIVE') || Api.can('REPORT_VIEW'))
+      if (Api.can('BARCODE_VIEW'))
         _DashMenuItem(
             Icons.qr_code_2,
             'ຕັ້ງຄ່າ Barcode',
@@ -1540,9 +1540,48 @@ class DashMenuScreen extends StatelessWidget {
     if (MediaQuery.of(context).size.width <= 0) {
       return const SizedBox.shrink();
     }
-    return DashGroups([
-      for (final it in items) DashEntry(it.icon, it.label, it.color, it.onTap)
-    ]);
+    final wide = MediaQuery.of(context).size.width >= 600;
+    return GridView(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: wide ? 150 : 80,
+        mainAxisExtent: 118,
+        mainAxisSpacing: 12,
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
+      children: [
+        for (final it in items)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: it.onTap,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: cs.surface,
+                    border: Border.all(color: cs.outlineVariant),
+                  ),
+                  child: Icon(it.icon,
+                      size: 30,
+                      color: cs.brightness == Brightness.dark
+                          ? Color.alphaBlend(
+                              Colors.white.withValues(alpha: 0.28), it.color)
+                          : it.color),
+                ),
+                const SizedBox(height: 8),
+                Text(it.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -1608,6 +1647,7 @@ class ReportsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          if (Api.can('RPT_STOCK'))
           _card(
               context,
               Icons.inventory_2_outlined,
@@ -1617,6 +1657,7 @@ class ReportsScreen extends StatelessWidget {
               ['By brand', 'By product', 'By warehouse'],
               const StockReport()),
           const SizedBox(height: 12),
+          if (Api.can('RPT_ATM'))
           _card(
               context,
               Icons.build_outlined,
@@ -1626,6 +1667,7 @@ class ReportsScreen extends StatelessWidget {
               ['Date range', 'By ATM', 'By part'],
               const ReportAtmPartsPage()),
           const SizedBox(height: 12),
+          if (Api.can('RPT_TRANSFER'))
           _card(
               context,
               Icons.swap_horiz,
@@ -1635,6 +1677,7 @@ class ReportsScreen extends StatelessWidget {
               ['Date range', 'By branch', 'Status'],
               const TransferReportPage()),
           const SizedBox(height: 12),
+          if (Api.can('RPT_USAGE'))
           _card(
               context,
               Icons.compare_arrows,
@@ -1644,6 +1687,7 @@ class ReportsScreen extends StatelessWidget {
               ['Opening', 'Receive', 'Issue', 'Closing'],
               const UsageReportPage()),
           const SizedBox(height: 12),
+          if (Api.can('RPT_PRICE'))
           _card(
               context,
               Icons.payments_outlined,
@@ -1653,6 +1697,7 @@ class ReportsScreen extends StatelessWidget {
               ['Branch', 'Date range', 'By part'],
               const PriceReportPage()),
           const SizedBox(height: 12),
+          if (Api.can('RPT_PO'))
           _card(
               context,
               Icons.receipt_long_outlined,

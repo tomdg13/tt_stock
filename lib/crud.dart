@@ -1,3 +1,4 @@
+import 'perm_groups.dart';
 import 'product_usage.dart';
 import 'product_usage_buttons.dart';
 import 'dart:math';
@@ -1098,7 +1099,9 @@ class _CrudFormState extends State<CrudForm> {
         head('ລຶບ', delAll),
       ]),
       Divider(height: 8, color: p.bd),
+      PermGroups(state: state, toggle: toggle, rows: [
       for (final pg in permPages)
+        PermRow(uniq([pg.edit, pg.del, pg.view]),
         Container(
           decoration:
               BoxDecoration(border: Border(bottom: BorderSide(color: p.bd))),
@@ -1117,6 +1120,8 @@ class _CrudFormState extends State<CrudForm> {
             cell(pg.del),
           ]),
         ),
+        ),
+      ]),
       const SizedBox(height: 8),
       Text(
           'ກົດຫົວຄໍລຳເພື່ອເລືອກທັງຄໍລຳ, ກົດຊື່ແຖວເພື່ອເລືອກທັງແຖວ. ຊ່ອງທີ່ໃຊ້ສິດດຽວກັນຈະປ່ຽນພ້ອມກັນ',
