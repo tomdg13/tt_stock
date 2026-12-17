@@ -1,4 +1,7 @@
-import 'atm_edit.dart'; import 'part_status_chip.dart'; import 'barcode_setup_page.dart';
+import 'atm_export.dart';
+import 'atm_edit.dart';
+import 'part_status_chip.dart';
+import 'barcode_setup_page.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'po_report_page.dart';
 import 'report_atm_parts.dart';
@@ -711,6 +714,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(labelOf(_key),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         actions: [
+          if (_key == 'issue' &&
+              (Api.can('ATM_MANAGE') || Api.can('REPORT_VIEW')))
+            IconButton(
+              icon: const Icon(Icons.table_view_outlined),
+              tooltip: 'Export Excel',
+              onPressed: () => exportAtmTerminalsExcel(context),
+            ),
           if (_key != 'dash' && Api.can('STOCK_VIEW'))
             IconButton(
               icon: const Icon(Icons.photo_camera_outlined),
@@ -1227,7 +1237,15 @@ class _AtmIssueHubState extends State<AtmIssueHub> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => WithdrawBillListPage(atmId: atmId)))),
-              if (canAdd) _act(Icons.edit_outlined, "ແກ້ໄຂຕູ້", () async { final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => AtmEditPage(atmId))); if (ok == true && mounted) setState(() { _rev++; }); }),
+              if (canAdd)
+                _act(Icons.edit_outlined, "ແກ້ໄຂຕູ້", () async {
+                  final ok = await Navigator.push<bool>(context,
+                      MaterialPageRoute(builder: (_) => AtmEditPage(atmId)));
+                  if (ok == true && mounted)
+                    setState(() {
+                      _rev++;
+                    });
+                }),
             ]),
           ]),
         ),
@@ -1428,7 +1446,8 @@ class _TerminalTile extends StatelessWidget {
             ? null
             : Text(sub, style: TextStyle(color: p.mut, fontSize: 13)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          PartStatusChip(t, atmId: atmId, onChanged: onChanged), const Icon(Icons.chevron_right),
+          PartStatusChip(t, atmId: atmId, onChanged: onChanged),
+          const Icon(Icons.chevron_right),
         ]),
         onTap: () => openTerminalInfo(
           context,
