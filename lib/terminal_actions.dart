@@ -401,6 +401,40 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
     }
   }
 
+  Future<void> _removeFromAtm(Map<String, dynamic> m) async {
+    final bc = _barcode;
+    final atm = pick(m, ['atmId']);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('ເອົາ Terminal ອອກຈາກຕູ້'),
+        content: Text(
+            '$bc  ອອກຈາກ ATM $atm\n\nສະຖານະຈະກັບເປັນ $kReady (ເຂົ້າສະຕັອກ)\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('ເອົາອອກ')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await Api.post('/activities', activityBody(bc, kReady));
+      widget.onChanged?.call();
+      if (!mounted) return;
+      toastMsg(context, 'ເອົາອອກແລ້ວ');
+      _reload();
+    } catch (e) {
+      if (mounted) toastMsg(context, '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _mapAtm(Map<String, dynamic> m) async {
     final bc = _barcode;
     final typeId = pick(m, ['typeId']);
@@ -677,6 +711,9 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                         (_busy || atm.isNotEmpty || state.toLowerCase() == 'ma')
                             ? null
                             : () => _mapAtm(m)),
+                  if (canManage)
+                    act(Icons.link_off, 'ເອົາອອກ',
+                        (_busy || !inUse) ? null : () => _removeFromAtm(m)),
                   act(Icons.print_outlined, 'ພິມ Barcode',
                       () => printTerminalBarcode(context, m)),
                   act(
