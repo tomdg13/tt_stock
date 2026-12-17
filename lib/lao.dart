@@ -53,21 +53,21 @@ const menuGroups = <MenuGroup>[
   ]),
   MenuGroup('ສະຕັອກ (Stock)', [
     MenuItemDef('stock', 'ສະຕັອກ', Icons.inventory_2_outlined, ['STOCK_VIEW']),
-    MenuItemDef('bins', 'ບ່ອນເກັບ', Icons.warehouse_outlined, ['STOCK_VIEW']),
+    MenuItemDef('bins', 'ບ່ອນເກັບ', Icons.warehouse_outlined, ['MENU_BINS']),
   ]),
   MenuGroup('ທຸລະກຳ (Transaction)', [
     MenuItemDef('recv', 'ຮັບເຂົ້າ', Icons.download_outlined, ['RECEIVE']),
     MenuItemDef('issue', 'ເອົາອອກ', Icons.upload_outlined, ['ISSUE']),
     MenuItemDef('wdcheck', 'ກວດເອກະສານເບີກ', Icons.fact_check_outlined,
-        ['ISSUE', 'ATM_MANAGE', 'REPORT_VIEW']),
+        ['MENU_WDCHECK']),
     MenuItemDef('rqall', 'ຄຳຂໍອາໄຫຼ່ທຸກສາຂາ', Icons.inbox_outlined,
-        ['ATM_MANAGE', 'REPORT_VIEW']),
+        ['MENU_RQALL']),
     MenuItemDef('rqbr', 'ຄຳຂໍລະຫວ່າງສາຂາ ທັງໝົດ', Icons.compare_arrows,
-        ['REQUEST_SEND', 'REQUEST_APPROVE']),
+        ['MENU_RQBR']),
     MenuItemDef('trf', 'ໂອນສາຂາ', Icons.swap_horiz,
         ['TRANSFER_SEND', 'TRANSFER_RECEIVE']),
     MenuItemDef('req', 'ຂໍອາໄຫຼ່', Icons.move_to_inbox_outlined,
-        ['REQUEST_SEND', 'REQUEST_APPROVE']),
+        ['MENU_REQ']),
     MenuItemDef('hist', 'ປະຫວັດ', Icons.history, ['REPORT_VIEW']),
   ]),
   MenuGroup('ຈັດຊື້ (Purchasing)', [
@@ -76,15 +76,15 @@ const menuGroups = <MenuGroup>[
         'vendors', 'Vendor', Icons.local_shipping_outlined, ['PO_MANAGE']),
   ]),
   MenuGroup('ສິນຄ້າ (Product)', [
-    MenuItemDef('prod', 'ສິນຄ້າ', Icons.sell_outlined, ['STOCK_VIEW']),
+    MenuItemDef('prod', 'ສິນຄ້າ', Icons.sell_outlined, ['MENU_PROD']),
     MenuItemDef('brand', 'BRAND', Icons.business_outlined, ['PRODUCT_MANAGE']),
     MenuItemDef('model', 'MODEL', Icons.build_outlined, ['PRODUCT_MANAGE']),
     MenuItemDef('ser', 'Serial', Icons.qr_code_2, ['STOCK_VIEW']),
   ]),
   MenuGroup('ຕູ້ ATM (ATM)', [
-    MenuItemDef('atms', 'ຕູ້ ATM', Icons.atm, ['STOCK_VIEW', 'ATM_MANAGE']),
+    MenuItemDef('atms', 'ຕູ້ ATM', Icons.atm, ['MENU_ATMS']),
     MenuItemDef(
-        'terms', 'Terminal', Icons.memory, ['STOCK_VIEW', 'ATM_MANAGE']),
+        'terms', 'Terminal', Icons.memory, ['MENU_TERMS']),
     MenuItemDef('actrep', 'Activity Report', Icons.fact_check_outlined,
         ['STOCK_VIEW', 'REPORT_VIEW', 'ATM_MANAGE']),
     MenuItemDef(
@@ -145,6 +145,14 @@ class PermPage {
 }
 
 const permPages = <PermPage>[
+  PermPage('ເມນູ: ບ່ອນເກັບ', view: ['MENU_BINS']),
+  PermPage('ເມນູ: ກວດເອກະສານເບີກ', view: ['MENU_WDCHECK']),
+  PermPage('ເມນູ: ຄຳຂໍອາໄຫຼ່ທຸກສາຂາ', view: ['MENU_RQALL']),
+  PermPage('ເມນູ: ຄຳຂໍລະຫວ່າງສາຂາ', view: ['MENU_RQBR']),
+  PermPage('ເມນູ: ຂໍອາໄຫຼ່', view: ['MENU_REQ']),
+  PermPage('ເມນູ: ສິນຄ້າ', view: ['MENU_PROD']),
+  PermPage('ເມນູ: ຕູ້ ATM', view: ['MENU_ATMS']),
+  PermPage('ເມນູ: Terminal', view: ['MENU_TERMS']),
   PermPage('ພາບລວມ / ປະຫວັດ', view: ['REPORT_VIEW']),
   PermPage('ຖ່າຍຮູບເລກຕູ້ ATM', view: ['CAMERA_VIEW']),
   PermPage('ຄາດການຊື້ອາໄຫຼ່', view: ['FORECAST_VIEW']),

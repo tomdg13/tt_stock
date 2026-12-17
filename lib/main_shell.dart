@@ -17,7 +17,7 @@ class _ShellBarState extends State<ShellBar> {
   int _pending = 0;
 
   bool get _canReq =>
-      Api.can('REQUEST_SEND') || Api.can('REQUEST_APPROVE');
+      Api.can('MENU_REQ');
 
   @override
   void initState() {
