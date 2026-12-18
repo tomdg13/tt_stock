@@ -38,7 +38,7 @@ const _tree = <_Node>[
   _Node('ຮັບເຂົ້າ', ['RECEIVE']),
   _Node('ເອົາອອກ', ['ISSUE']),
   _Node('ເພີ່ມເຕີມ', [
-    _Node('ເມນູຂ້າງ', ['MENU_BINS', 'MENU_WDCHECK', 'MENU_RQALL', 'MENU_RQBR',
+    _Node('ເມນູຂ້າງ', ['MENU_SERVER', 'MENU_HIST', 'MENU_SER', 'MENU_ACTREP', 'MENU_TTYPES', 'MENU_BINS', 'MENU_WDCHECK', 'MENU_RQALL', 'MENU_RQBR',
         'MENU_REQ', 'MENU_PROD', 'MENU_ATMS', 'MENU_TERMS']),
     _Node('ຂໍອາໄຫຼ່', ['REQUEST_SEND', 'REQUEST_APPROVE']),
     _Node('ສິນຄ້າ', ['PRODUCT_MANAGE', 'SERIAL_MANAGE']),

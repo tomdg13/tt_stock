@@ -629,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _toggleBio,
             ),
           ),
-          ListTile(
+          if (Api.can('MENU_SERVER')) ListTile(
             dense: true,
             leading: const Icon(Icons.settings_outlined),
             title: const Text('ຕັ້ງຄ່າ Server'),

@@ -68,7 +68,7 @@ const menuGroups = <MenuGroup>[
         ['TRANSFER_SEND', 'TRANSFER_RECEIVE']),
     MenuItemDef('req', 'ຂໍອາໄຫຼ່', Icons.move_to_inbox_outlined,
         ['MENU_REQ']),
-    MenuItemDef('hist', 'ປະຫວັດ', Icons.history, ['REPORT_VIEW']),
+    MenuItemDef('hist', 'ປະຫວັດ', Icons.history, ['MENU_HIST']),
   ]),
   MenuGroup('ຈັດຊື້ (Purchasing)', [
     MenuItemDef('plans', 'ແຜນຈັດຊື້', Icons.assignment_outlined, ['PO_MANAGE']),
@@ -79,16 +79,16 @@ const menuGroups = <MenuGroup>[
     MenuItemDef('prod', 'ສິນຄ້າ', Icons.sell_outlined, ['MENU_PROD']),
     MenuItemDef('brand', 'BRAND', Icons.business_outlined, ['PRODUCT_MANAGE']),
     MenuItemDef('model', 'MODEL', Icons.build_outlined, ['PRODUCT_MANAGE']),
-    MenuItemDef('ser', 'Serial', Icons.qr_code_2, ['STOCK_VIEW']),
+    MenuItemDef('ser', 'Serial', Icons.qr_code_2, ['MENU_SER']),
   ]),
   MenuGroup('ຕູ້ ATM (ATM)', [
     MenuItemDef('atms', 'ຕູ້ ATM', Icons.atm, ['MENU_ATMS']),
     MenuItemDef(
         'terms', 'Terminal', Icons.memory, ['MENU_TERMS']),
     MenuItemDef('actrep', 'Activity Report', Icons.fact_check_outlined,
-        ['STOCK_VIEW', 'REPORT_VIEW', 'ATM_MANAGE']),
+        ['MENU_ACTREP']),
     MenuItemDef(
-        'ttypes', 'ປະເພດ Terminal', Icons.category_outlined, ['STOCK_VIEW']),
+        'ttypes', 'ປະເພດ Terminal', Icons.category_outlined, ['MENU_TTYPES']),
   ]),
   MenuGroup('ຜູ້ໃຊ້ ແລະ ສາຂາ (Admin)', [
     MenuItemDef('users', 'ຜູ້ໃຊ້', Icons.group_outlined, ['USER_MANAGE']),
@@ -145,6 +145,11 @@ class PermPage {
 }
 
 const permPages = <PermPage>[
+  PermPage('ເມນູ: ຕັ້ງຄ່າ Server', view: ['MENU_SERVER']),
+  PermPage('ເມນູ: ປະຫວັດ', view: ['MENU_HIST']),
+  PermPage('ເມນູ: Serial', view: ['MENU_SER']),
+  PermPage('ເມນູ: Activity Report', view: ['MENU_ACTREP']),
+  PermPage('ເມນູ: ປະເພດ Terminal', view: ['MENU_TTYPES']),
   PermPage('ເມນູ: ບ່ອນເກັບ', view: ['MENU_BINS']),
   PermPage('ເມນູ: ກວດເອກະສານເບີກ', view: ['MENU_WDCHECK']),
   PermPage('ເມນູ: ຄຳຂໍອາໄຫຼ່ທຸກສາຂາ', view: ['MENU_RQALL']),
