@@ -52,7 +52,15 @@ const _types = {
   'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-const _stages = {'SEND': 'ສົ່ງ', 'RECEIVE': 'ຮັບ', 'DONE': 'ແປງ'};
+const _stages = {
+  'SEND': 'ສົ່ງ',
+  'RECEIVE': 'ຮັບ',
+  'DONE': 'ແປງ',
+  'SCRAP': 'ແປງບໍ່ໄດ້'
+};
+
+String fixStatusLabel(dynamic s) =>
+    const {'CANCELLED': 'ຍົກເລີກ', 'SCRAPPED': 'No Use'}['$s'] ?? '$s';
 
 String _url(String path) =>
     '${Api.baseUrl.replaceAll(RegExp(r'/+$'), '')}$path';
@@ -202,6 +210,149 @@ class _UploadPageState extends State<_UploadPage> {
             icon: const Icon(Icons.local_shipping_outlined),
             label: Text(_busy ? 'ກຳລັງບັນທຶກ...' : widget.action)),
       ]),
+    );
+  }
+}
+
+/// cancel / cannot fix / set source ATM of an open ticket
+class FixMoreButton extends StatelessWidget {
+  final Map ticket;
+  final bool isHq;
+  final VoidCallback onDone;
+  const FixMoreButton(this.ticket, this.isHq, this.onDone, {super.key});
+
+  Future<void> _post(
+      BuildContext context, String what, Map<String, dynamic> body) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Api.post('/repair/hq-fix/${ticket['id']}/$what', body);
+      onDone();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _cancel(BuildContext context) async {
+    var reason = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('ຍົກເລີກການສົ່ງ ${ticket['barcode']}'),
+        content: TextField(
+          autofocus: true,
+          maxLength: 500,
+          onChanged: (v) => reason = v.trim(),
+          decoration: const InputDecoration(labelText: 'ເຫດຜົນ'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('ປິດ')),
+          FilledButton(
+              onPressed: () {
+                if (reason.isNotEmpty) Navigator.pop(c, true);
+              },
+              child: const Text('ຢືນຢັນຍົກເລີກ')),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await _post(context, 'cancel', {'reason': reason});
+    }
+  }
+
+  Future<void> _scrap(BuildContext context) async {
+    final ok = await _openUpload(
+        context,
+        'ແປງບໍ່ໄດ້ - ${ticket['barcode']} (ຂຽນເຫດຜົນໃນໝາຍເຫດ)',
+        'ຢືນຢັນ → No Use',
+        '/repair/hq-fix/${ticket['id']}/scrap',
+        {});
+    if (ok) onDone();
+  }
+
+  Future<void> _setAtm(BuildContext context) async {
+    final atmId = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => const _PickAtmPage()));
+    if (atmId != null && context.mounted) {
+      await _post(context, 'atm', {'atmId': atmId});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = '${ticket['status']}';
+    final items = <String, String>{
+      if (isHq && (st == 'SENT' || st == 'RECEIVED')) 'atm': 'ເລືອກຕູ້ຕົ້ນທາງ',
+      if (st == 'SENT') 'cancel': 'ຍົກເລີກການສົ່ງ',
+      if (isHq && st == 'RECEIVED') 'scrap': 'ແປງບໍ່ໄດ້ → No Use',
+    };
+    if (items.isEmpty) return const SizedBox.shrink();
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (v) => v == 'atm'
+          ? _setAtm(context)
+          : v == 'cancel'
+              ? _cancel(context)
+              : _scrap(context),
+      itemBuilder: (_) => [
+        for (final e in items.entries)
+          PopupMenuItem(value: e.key, child: Text(e.value)),
+      ],
+    );
+  }
+}
+
+class _PickAtmPage extends StatefulWidget {
+  const _PickAtmPage();
+  @override
+  State<_PickAtmPage> createState() => _PickAtmPageState();
+}
+
+class _PickAtmPageState extends State<_PickAtmPage> {
+  late final Future<dynamic> _f = Api.get('/atms?limit=1000');
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ເລືອກຕູ້ຕົ້ນທາງ')),
+      body: FutureBuilder<dynamic>(
+        future: _f,
+        builder: (context, s) {
+          if (s.hasError) return Center(child: Text('${s.error}'));
+          if (s.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final rows = (s.data as List? ?? [])
+              .where((a) => '${a['atmId']} ${a['atmLocation']}'
+                  .toLowerCase()
+                  .contains(_q))
+              .toList();
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: TextField(
+                onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'ຄົ້ນຫາ ເລກຕູ້ / ສະຖານທີ່',
+                    border: OutlineInputBorder()),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (_, i) => ListTile(
+                  title: Text('${rows[i]['atmId']}'),
+                  subtitle: Text('${rows[i]['atmLocation'] ?? ''}'),
+                  onTap: () => Navigator.pop(context, '${rows[i]['atmId']}'),
+                ),
+              ),
+            ),
+          ]);
+        },
+      ),
     );
   }
 }
