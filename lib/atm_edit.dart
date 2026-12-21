@@ -77,6 +77,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
   };
   final _brands = <String, String>{};
   Map<String, dynamic> _atm = {};
+  final _lookups = <String, List<String>>{};
   String _version = '';
   String _error = '';
   bool _ready = false;
@@ -106,6 +107,14 @@ class _AtmEditPageState extends State<AtmEditPage> {
     try {
       final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
       final models = asList(await Api.get('/models'));
+      // ຖ້າດຶງ lookup ບໍ່ໄດ້ ຊ່ອງເຫຼົ່ານັ້ນຈະເປັນຊ່ອງພິມຄືເກົ່າ
+      try {
+        for (final r in asList(await Api.get('/atm-lookups'))) {
+          (_lookups[pick(r, ['kind'])] ??= []).add(pick(r, ['val']));
+        }
+      } catch (e) {
+        debugPrint('atm-lookups: $e');
+      }
       if (!mounted) return;
       setState(() {
         _atm = Map<String, dynamic>.from(d as Map);
@@ -224,15 +233,17 @@ class _AtmEditPageState extends State<AtmEditPage> {
   }
 
   Widget _field(String key, String label) {
-    if (key == 'atmStatus') {
+    final options = key == 'atmStatus' ? _statuses : _lookups[key];
+    if (options != null) {
       final cur = _c[key]!.text;
       return DropdownButtonFormField<String>(
         isExpanded: true,
         initialValue: cur.isEmpty ? null : cur,
         decoration: _deco(key, label),
         items: [
-          for (final s in {..._statuses, if (cur.isNotEmpty) cur})
-            DropdownMenuItem(value: s, child: Text(s)),
+          for (final s in {...options, if (cur.isNotEmpty) cur})
+            DropdownMenuItem(
+                value: s, child: Text(s, overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
       );
