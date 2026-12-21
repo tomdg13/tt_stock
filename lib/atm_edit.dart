@@ -32,6 +32,35 @@ const _groups = <String, Map<String, String>>{
   },
 };
 
+const _icons = <String, IconData>{
+  'atmLocation': Icons.atm,
+  'serialAtm': Icons.qr_code,
+  'atmType': Icons.sell,
+  'atmStatus': Icons.toggle_on,
+  'startDate': Icons.event,
+  'cash': Icons.payments,
+  'maxNotes': Icons.money,
+  'accAtm': Icons.verified_user,
+  'atmIpAddr': Icons.lan,
+  'atmPortNum': Icons.settings_ethernet,
+  'isp': Icons.dns,
+  'bandwith': Icons.speed,
+  'accIsp': Icons.cell_tower,
+  'atmGroupId': Icons.groups,
+  'atmBranchId': Icons.business,
+  'atmLat': Icons.location_on,
+  'atmLong': Icons.location_on,
+  'accElectric': Icons.bolt,
+  'note': Icons.edit_note,
+};
+
+const _sectionIcons = <String, IconData>{
+  'ຂໍ້ມູນຕູ້': Icons.info,
+  'ເຄືອຂ່າຍ': Icons.wifi,
+  'ສະຖານທີ່': Icons.place,
+  'ໝາຍເຫດ': Icons.description,
+};
+
 const _statuses = ['active', 'close', 'waitLocation'];
 
 class AtmEditPage extends StatefulWidget {
@@ -142,17 +171,70 @@ class _AtmEditPageState extends State<AtmEditPage> {
     }
   }
 
+  Widget _iconBox(IconData icon) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.all(6),
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: cs.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 20, color: cs.primary),
+    );
+  }
+
+  InputDecoration _deco(String key, String label, {Widget? suffix}) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: _iconBox(_icons[key] ?? Icons.memory),
+        suffixIcon: suffix,
+      );
+
+  Widget _header() {
+    final cs = Theme.of(context).colorScheme;
+    final status = _c['atmStatus']!.text;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(children: [
+          Icon(Icons.atm, size: 64, color: cs.primary),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ATM ເລກທີ: ${widget.atmId}',
+                    style: Theme.of(context).textTheme.headlineSmall),
+                if (status.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Chip(
+                    avatar: Icon(Icons.circle, size: 12, color: cs.primary),
+                    label: Text(status),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _field(String key, String label) {
     if (key == 'atmStatus') {
       final cur = _c[key]!.text;
       return DropdownButtonFormField<String>(
+        isExpanded: true,
         initialValue: cur.isEmpty ? null : cur,
-        decoration: InputDecoration(labelText: label),
+        decoration: _deco(key, label),
         items: [
           for (final s in {..._statuses, if (cur.isNotEmpty) cur})
             DropdownMenuItem(value: s, child: Text(s)),
         ],
-        onChanged: (v) => _c[key]!.text = v ?? cur,
+        onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
       );
     }
     final isDate = key == 'startDate';
@@ -161,9 +243,58 @@ class _AtmEditPageState extends State<AtmEditPage> {
       readOnly: isDate,
       onTap: isDate ? _pickDate : null,
       maxLines: key == 'note' ? 3 : 1,
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: isDate ? const Icon(Icons.calendar_today) : null,
+      maxLength: key == 'note' ? 500 : null,
+      decoration: _deco(key, label,
+          suffix: isDate ? const Icon(Icons.calendar_today, size: 18) : null),
+    );
+  }
+
+  Widget _model() => DropdownButtonFormField<String>(
+        isExpanded: true,
+        initialValue: _version.isEmpty ? null : _version,
+        decoration: _deco('model', 'Model'),
+        items: [
+          for (final v in _brands.keys)
+            DropdownMenuItem(value: v, child: Text(v)),
+        ],
+        onChanged: (v) => _version = v ?? _version,
+      );
+
+  // 3 ຖັນໃນຈໍກວ້າງ, 2 ຖັນໃນຈໍກາງ, 1 ຖັນໃນມືຖື
+  Widget _section(String title, Map<String, String> fields) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= 900
+              ? 3
+              : box.maxWidth >= 560
+                  ? 2
+                  : 1;
+          final w = (box.maxWidth - 12 * (cols - 1)) / cols;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(_sectionIcons[title],
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 12, runSpacing: 12, children: [
+                if (fields.containsKey('atmLocation'))
+                  SizedBox(width: w, child: _model()),
+                for (final f in fields.entries)
+                  SizedBox(
+                    width: f.key == 'note' ? box.maxWidth : w,
+                    child: _field(f.key, f.value),
+                  ),
+              ]),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -182,32 +313,31 @@ class _AtmEditPageState extends State<AtmEditPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _version.isEmpty ? null : _version,
-                    decoration: const InputDecoration(labelText: 'Model'),
-                    items: [
-                      for (final v in _brands.keys)
-                        DropdownMenuItem(value: v, child: Text(v)),
-                    ],
-                    onChanged: (v) => _version = v ?? _version,
-                  ),
-                  for (final g in _groups.entries) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 20),
-                      child: Text(g.key,
-                          style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    for (final f in g.value.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: _field(f.key, f.value),
-                      ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: const Text('ບັນທຶກ')),
+                  _header(),
+                  for (final g in _groups.entries) _section(g.key, g.value),
                 ],
+              ),
+            ),
+      // ປຸ່ມບັນທຶກຄ້າງຢູ່ລຸ່ມຈໍ ບໍ່ຕ້ອງເລື່ອນລົງ
+      bottomNavigationBar: !_ready
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    OutlinedButton.icon(
+                        onPressed:
+                            _saving ? null : () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                        label: const Text('ຍົກເລີກ')),
+                    FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: const Icon(Icons.save),
+                        label: const Text('ບັນທຶກ')),
+                  ],
+                ),
               ),
             ),
     );
