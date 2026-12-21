@@ -62,6 +62,14 @@ const _sectionIcons = <String, IconData>{
 };
 
 const _statuses = ['active', 'close', 'waitLocation'];
+const _addable = [
+  'atmStatus',
+  'cash',
+  'isp',
+  'bandwith',
+  'atmGroupId',
+  'atmBranchId'
+];
 
 class AtmEditPage extends StatefulWidget {
   final String atmId;
@@ -76,6 +84,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
       for (final k in g.keys) k: TextEditingController()
   };
   final _brands = <String, String>{};
+  final _brandNames = <String>[];
   Map<String, dynamic> _atm = {};
   final _lookups = <String, List<String>>{};
   String _version = '';
@@ -107,6 +116,10 @@ class _AtmEditPageState extends State<AtmEditPage> {
     try {
       final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
       final models = asList(await Api.get('/models'));
+      final brandById = <String, String>{
+        for (final b in asList(await Api.get('/brands')))
+          pick(b, ['id']): pick(b, ['name'])
+      };
       // ຖ້າດຶງ lookup ບໍ່ໄດ້ ຊ່ອງເຫຼົ່ານັ້ນຈະເປັນຊ່ອງພິມຄືເກົ່າ
       try {
         for (final r in asList(await Api.get('/atm-lookups'))) {
@@ -121,9 +134,12 @@ class _AtmEditPageState extends State<AtmEditPage> {
         for (final e in _c.entries) {
           e.value.text = _val(e.key);
         }
+        _brandNames
+          ..clear()
+          ..addAll(brandById.values);
         for (final m in models) {
           final v = pick(m, ['legacyName']);
-          if (v.isNotEmpty) _brands[v] = pick(m, ['brandName']);
+          if (v.isNotEmpty) _brands[v] = brandById[pick(m, ['brandId'])] ?? '';
         }
         _version = _val('atmVersion').trim();
         if (_version.isNotEmpty) _brands.putIfAbsent(_version, () => '');
@@ -232,11 +248,92 @@ class _AtmEditPageState extends State<AtmEditPage> {
     );
   }
 
+  Future<void> _addValue(String key, String label) async {
+    var text = '';
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('ເພີ່ມ $label'),
+        content: TextField(
+          autofocus: true,
+          maxLength: 100,
+          onChanged: (s) => text = s,
+          onSubmitted: (s) => Navigator.pop(ctx, s),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, text),
+              child: const Text('ເພີ່ມ')),
+        ],
+      ),
+    );
+    if (v == null || v.trim().isEmpty) return;
+    try {
+      final r = await Api.post('/atm-lookups', {'kind': key, 'val': v.trim()});
+      final saved = pick(Map<String, dynamic>.from(r as Map), ['val']);
+      if (!mounted) return;
+      setState(() {
+        final list = _lookups[key] ??= [];
+        if (!list.contains(saved)) list.add(saved);
+        _c[key]!.text = saved;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
+  Future<void> _removeValue(String key, String val) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ລຶບອອກຈາກລາຍການ?'),
+        content: Text(val),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('ລຶບ')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Api.post('/atm-lookups/remove', {'kind': key, 'val': val});
+      if (!mounted) return;
+      setState(() {
+        _lookups[key]?.remove(val);
+        // ກັບໄປໃຊ້ຄ່າເດີມຂອງຕູ້
+        _c[key]!.text = _val(key) == val ? val : _val(key);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
   Widget _field(String key, String label) {
-    final options = key == 'atmStatus' ? _statuses : _lookups[key];
+    final addable = _addable.contains(key) && _lookups.isNotEmpty;
+    final options = key == 'atmStatus'
+        ? <String>{..._statuses, ...?_lookups[key]}.toList()
+        : key == 'atmType'
+            ? _brandNames
+            : addable
+                ? (_lookups[key] ?? <String>[])
+                : null;
     if (options != null) {
       final cur = _c[key]!.text;
-      return DropdownButtonFormField<String>(
+      final drop = DropdownButtonFormField<String>(
+        key: ValueKey('$key/$cur/${options.length}'),
         isExpanded: true,
         initialValue: cur.isEmpty ? null : cur,
         decoration: _deco(key, label),
@@ -247,6 +344,24 @@ class _AtmEditPageState extends State<AtmEditPage> {
         ],
         onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
       );
+      if (!addable) return drop;
+      return Row(children: [
+        Expanded(child: drop),
+        const SizedBox(width: 6),
+        IconButton.filledTonal(
+          tooltip: 'ເພີ່ມໃໝ່',
+          onPressed: () => _addValue(key, label),
+          icon: const Icon(Icons.add),
+        ),
+        IconButton(
+          tooltip: 'ລຶບຄ່ານີ້ອອກຈາກລາຍການ',
+          onPressed:
+              cur.isEmpty || (key == 'atmStatus' && _statuses.contains(cur))
+                  ? null
+                  : () => _removeValue(key, cur),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+      ]);
     }
     final isDate = key == 'startDate';
     return TextField(
@@ -268,7 +383,12 @@ class _AtmEditPageState extends State<AtmEditPage> {
           for (final v in _brands.keys)
             DropdownMenuItem(value: v, child: Text(v)),
         ],
-        onChanged: (v) => _version = v ?? _version,
+        onChanged: (v) => setState(() {
+          _version = v ?? _version;
+          // ເລືອກ Model ແລ້ວ ຍີ່ຫໍ້ປ່ຽນຕາມ
+          final brand = _brands[_version] ?? '';
+          if (brand.isNotEmpty) _c['atmType']!.text = brand;
+        }),
       );
 
   // 3 ຖັນໃນຈໍກວ້າງ, 2 ຖັນໃນຈໍກາງ, 1 ຖັນໃນມືຖື
