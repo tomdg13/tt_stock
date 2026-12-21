@@ -1,3 +1,4 @@
+import 'terminal_fix.dart';
 import 'atm_export.dart';
 import 'atm_edit.dart';
 import 'part_status_chip.dart';
@@ -1536,6 +1537,13 @@ class DashMenuScreen extends StatelessWidget {
             Colors.indigo,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const BarcodeSetupPage()))),
+      if (Api.can('ATM_MANAGE'))
+        _DashMenuItem(
+            Icons.build_circle_outlined,
+            'ສ້ອມແປງ Terminal',
+            Colors.orange,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const TerminalFixPage()))),
     ];
     if (MediaQuery.of(context).size.width <= 0) {
       return const SizedBox.shrink();

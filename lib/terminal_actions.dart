@@ -363,24 +363,11 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
         return;
       }
       if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('ຢືນຢັນການປ່ຽນ Terminal'),
-          content: Text('ຕູ້ $atm\n\n$old  →  $kMA\n$nb  →  $kInUse'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('ຍົກເລີກ')),
-            FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('ຢືນຢັນ')),
-          ],
-        ),
-      );
-      if (ok != true) return;
+      final oldSt = await askOldStatus(
+          context, 'ຕູ້ $atm\n\n$nb  →  $kInUse', old);
+      if (oldSt == null || mounted == false) return;
 
-      await Api.post('/activities', activityBody(old, kMA));
+      await Api.post('/activities', activityBody(old, oldSt));
       try {
         await Api.post('/activities', activityBody(nb, kInUse, atmId: atm));
       } catch (e) {
@@ -533,25 +520,12 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
           old = chosen;
         }
         final oldBc = old;
-        final okr = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: const Text('ຢືນຢັນການປ່ຽນ Terminal'),
-            content: Text(
-                'ຕູ້ $atm ມີ $oldBc ຢູ່ແລ້ວ\n\n$oldBc  →  $kMA\n$bc  →  $kInUse\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: const Text('ຍົກເລີກ')),
-              FilledButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: const Text('ຢືນຢັນ')),
-            ],
-          ),
-        );
-        if (okr != true) return;
+        final oldSt = await askOldStatus(context,
+            'ຕູ້ $atm ມີ $oldBc ຢູ່ແລ້ວ\n\n$bc  →  $kInUse\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM',
+            oldBc);
+        if (oldSt == null || mounted == false) return;
         await Api.post('/atms/${Uri.encodeComponent(atm)}/replace',
-            {'oldBarcode': oldBc, 'newBarcode': bc, 'oldStatus': kMA});
+            {'oldBarcode': oldBc, 'newBarcode': bc, 'oldStatus': oldSt});
         widget.onChanged?.call();
         if (!mounted) return;
         toastMsg(context, 'ປ່ຽນ Terminal ແລ້ວ');
@@ -1770,4 +1744,41 @@ List<Widget> _activitySection(BuildContext c, Map<String, dynamic> m) {
       ),
     ),
   ];
+}
+
+Future<String?> askOldStatus(BuildContext context, String message, String old) {
+  var sel = kMA;
+  return showDialog<String>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setS) => AlertDialog(
+        title: const Text('ຢືນຢັນການປ່ຽນ Terminal'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: sel,
+              decoration: InputDecoration(labelText: '$old  →'),
+              items: [
+                for (final s in [kMA, kReady, 'No Use', 'Removed'])
+                  DropdownMenuItem(value: s, child: Text(s)),
+              ],
+              onChanged: (v) => setS(() => sel = v ?? sel),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, sel),
+              child: const Text('ຢືນຢັນ')),
+        ],
+      ),
+    ),
+  );
 }
