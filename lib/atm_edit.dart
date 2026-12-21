@@ -85,6 +85,8 @@ class _AtmEditPageState extends State<AtmEditPage> {
   };
   final _brands = <String, String>{};
   final _brandNames = <String>[];
+  var _models = [];
+  final _brandById = <String, String>{};
   Map<String, dynamic> _atm = {};
   final _lookups = <String, List<String>>{};
   String _version = '';
@@ -115,11 +117,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
   Future<void> _load() async {
     try {
       final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
-      final models = asList(await Api.get('/models'));
-      final brandById = <String, String>{
-        for (final b in asList(await Api.get('/brands')))
-          pick(b, ['id']): pick(b, ['name'])
-      };
+      await _loadMaster();
       // ຖ້າດຶງ lookup ບໍ່ໄດ້ ຊ່ອງເຫຼົ່ານັ້ນຈະເປັນຊ່ອງພິມຄືເກົ່າ
       try {
         for (final r in asList(await Api.get('/atm-lookups'))) {
@@ -134,13 +132,6 @@ class _AtmEditPageState extends State<AtmEditPage> {
         for (final e in _c.entries) {
           e.value.text = _val(e.key);
         }
-        _brandNames
-          ..clear()
-          ..addAll(brandById.values);
-        for (final m in models) {
-          final v = pick(m, ['legacyName']);
-          if (v.isNotEmpty) _brands[v] = brandById[pick(m, ['brandId'])] ?? '';
-        }
         _version = _val('atmVersion').trim();
         if (_version.isNotEmpty) _brands.putIfAbsent(_version, () => '');
         _ready = true;
@@ -148,6 +139,181 @@ class _AtmEditPageState extends State<AtmEditPage> {
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  Future<void> _loadMaster() async {
+    final models = asList(await Api.get('/models'));
+    final brands = asList(await Api.get('/brands'));
+    _models = models;
+    _brandById
+      ..clear()
+      ..addAll({
+        for (final b in brands) pick(b, ['id']): pick(b, ['name'])
+      });
+    _brandNames
+      ..clear()
+      ..addAll(_brandById.values);
+    _brands.clear();
+    for (final m in models) {
+      final v = pick(m, ['legacyName']);
+      if (v.isNotEmpty) _brands[v] = _brandById[pick(m, ['brandId'])] ?? '';
+    }
+    if (_version.isNotEmpty) _brands.putIfAbsent(_version, () => '');
+  }
+
+  void _msg(String s) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+    }
+  }
+
+  Future<bool> _confirm(String title, Widget body, String okLabel) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: body,
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true), child: Text(okLabel)),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _addBrand() async {
+    var name = '';
+    final ok = await _confirm(
+        'ເພີ່ມ BRAND',
+        TextField(
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'ຊື່ BRAND'),
+            onChanged: (s) => name = s.trim()),
+        'ເພີ່ມ');
+    if (!ok || name.isEmpty) return;
+    if (_brandNames.any((b) => b.toLowerCase() == name.toLowerCase())) {
+      return _msg('ມີ BRAND ນີ້ແລ້ວ');
+    }
+    try {
+      await Api.post('/brands', {'name': name});
+      await _loadMaster();
+      if (mounted) setState(() => _c['atmType']!.text = name);
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
+  Future<void> _addModel() async {
+    String? brandId;
+    var name = '';
+    var legacy = '';
+    final ok = await _confirm(
+        'ເພີ່ມ MODEL',
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            decoration: const InputDecoration(labelText: 'BRAND'),
+            items: [
+              for (final b in _brandById.entries)
+                DropdownMenuItem(value: b.key, child: Text(b.value)),
+            ],
+            onChanged: (v) => brandId = v,
+          ),
+          TextField(
+              decoration: const InputDecoration(labelText: 'ຊື່ MODEL'),
+              onChanged: (s) => name = s.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'ຊື່ເກົ່າ (legacy)'),
+              onChanged: (s) => legacy = s.trim()),
+        ]),
+        'ເພີ່ມ');
+    if (!ok) return;
+    if (brandId == null || name.isEmpty) {
+      return _msg('ຕ້ອງເລືອກ BRAND ແລະ ໃສ່ຊື່ MODEL');
+    }
+    final version = legacy.isEmpty ? name : legacy;
+    if (_brands.keys.any((v) => v.toLowerCase() == version.toLowerCase())) {
+      return _msg('ມີ MODEL ນີ້ແລ້ວ');
+    }
+    try {
+      await Api.post('/models', {
+        'brandId': int.tryParse(brandId!) ?? brandId,
+        'name': name,
+        'legacyName': version,
+      });
+      await _loadMaster();
+      if (!mounted) return;
+      setState(() {
+        _version = version;
+        _c['atmType']!.text = _brandById[brandId] ?? _c['atmType']!.text;
+      });
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
+  // ລຶບໄດ້ສະເພາະຄ່າທີ່ບໍ່ມີຕູ້, ອາໄຫຼ່ ຫຼື MODEL ໃຊ້ຢູ່
+  Future<void> _removeMaster({required bool isModel}) async {
+    final value = isModel ? _version : _c['atmType']!.text;
+    var id = '';
+    if (isModel) {
+      for (final m in _models) {
+        if (pick(m, ['legacyName']) == value) id = pick(m, ['id']);
+      }
+    } else {
+      for (final b in _brandById.entries) {
+        if (b.value == value) id = b.key;
+      }
+    }
+    if (id.isEmpty) return _msg('ບໍ່ພົບ $value ໃນລາຍການ');
+    try {
+      final atms = asList(await Api.get('/atms?limit=1000'));
+      final used = atms.where((a) =>
+          pick(a, [isModel ? 'atmVersion' : 'atmType']).toLowerCase() ==
+          value.toLowerCase());
+      if (used.isNotEmpty) {
+        return _msg('ລຶບບໍ່ໄດ້: ມີ ${used.length} ຕູ້ໃຊ້ $value ຢູ່');
+      }
+      if (isModel) {
+        final terms = asList(await Api.get('/terminals?limit=5000'));
+        if (terms.any((x) => pick(x, ['modelId']) == id)) {
+          return _msg('ລຶບບໍ່ໄດ້: ຍັງມີອຸປະກອນໃຊ້ $value ຢູ່');
+        }
+      } else if (_models.any((m) => pick(m, ['brandId']) == id)) {
+        return _msg('ລຶບບໍ່ໄດ້: ຍັງມີ MODEL ຂອງ $value ຢູ່');
+      }
+      final ok = await _confirm(
+          isModel ? 'ລຶບ MODEL?' : 'ລຶບ BRAND?', Text(value), 'ລຶບ');
+      if (!ok) return;
+      await Api.delete('${isModel ? '/models' : '/brands'}/$id');
+      // ກັບໄປໃຊ້ຄ່າເດີມຂອງຕູ້
+      if (isModel) _version = _val('atmVersion').trim();
+      await _loadMaster();
+      if (mounted) {
+        setState(() {
+          if (!isModel) _c['atmType']!.text = _val('atmType');
+        });
+      }
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
+  Widget _withButtons(
+      Widget child, VoidCallback onAdd, VoidCallback? onRemove) {
+    return Row(children: [
+      Expanded(child: child),
+      const SizedBox(width: 6),
+      IconButton.filledTonal(
+          tooltip: 'ເພີ່ມໃໝ່', onPressed: onAdd, icon: const Icon(Icons.add)),
+      IconButton(
+          tooltip: 'ລຶບ',
+          onPressed: onRemove,
+          icon: const Icon(Icons.remove_circle_outline)),
+    ]);
   }
 
   Future<void> _pickDate() async {
@@ -344,6 +510,10 @@ class _AtmEditPageState extends State<AtmEditPage> {
         ],
         onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
       );
+      if (key == 'atmType' && Api.can('PRODUCT_MANAGE')) {
+        return _withButtons(drop, _addBrand,
+            cur.isEmpty ? null : () => _removeMaster(isModel: false));
+      }
       if (!addable) return drop;
       return Row(children: [
         Expanded(child: drop),
@@ -375,21 +545,27 @@ class _AtmEditPageState extends State<AtmEditPage> {
     );
   }
 
-  Widget _model() => DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: _version.isEmpty ? null : _version,
-        decoration: _deco('model', 'Model'),
-        items: [
-          for (final v in _brands.keys)
-            DropdownMenuItem(value: v, child: Text(v)),
-        ],
-        onChanged: (v) => setState(() {
-          _version = v ?? _version;
-          // ເລືອກ Model ແລ້ວ ຍີ່ຫໍ້ປ່ຽນຕາມ
-          final brand = _brands[_version] ?? '';
-          if (brand.isNotEmpty) _c['atmType']!.text = brand;
-        }),
-      );
+  Widget _model() {
+    final drop = DropdownButtonFormField<String>(
+      key: ValueKey('model/$_version/${_brands.length}'),
+      isExpanded: true,
+      initialValue: _version.isEmpty ? null : _version,
+      decoration: _deco('model', 'Model'),
+      items: [
+        for (final v in _brands.keys)
+          DropdownMenuItem(value: v, child: Text(v)),
+      ],
+      onChanged: (v) => setState(() {
+        _version = v ?? _version;
+        // ເລືອກ Model ແລ້ວ ຍີ່ຫໍ້ປ່ຽນຕາມ
+        final brand = _brands[_version] ?? '';
+        if (brand.isNotEmpty) _c['atmType']!.text = brand;
+      }),
+    );
+    if (!Api.can('PRODUCT_MANAGE')) return drop;
+    return _withButtons(drop, _addModel,
+        _version.isEmpty ? null : () => _removeMaster(isModel: true));
+  }
 
   // 3 ຖັນໃນຈໍກວ້າງ, 2 ຖັນໃນຈໍກາງ, 1 ຖັນໃນມືຖື
   Widget _section(String title, Map<String, String> fields) {
