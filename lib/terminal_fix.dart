@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'widgets.dart';
+import 'terminal_fix_docs.dart';
+import 'terminal_actions.dart' show TerminalInfoPage;
 import 'type_image.dart';
 
 String _branchOf(Map r) => '${r['branchName'] ?? 'ບໍ່ຮູ້ສາຂາ'}';
@@ -115,10 +117,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
       if (picked == null || mounted == false) return;
       parts = picked;
     }
-    final ok = await _confirm(
-        '${t['barcode']} ແປງສຳເລັດ → Ready\nອາໄຫຼ່ ${parts.length} ລາຍການ');
-    if (ok == false || mounted == false) return;
-    await _post('/repair/hq-fix/${t['id']}/done', {'parts': parts});
+    if (await openDoneHq(context, t, parts) && mounted) _reload();
   }
 
   Widget _stateBar(List<Map<String, dynamic>> rows) => Row(children: [
@@ -188,17 +187,11 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
   Widget? _action(Map r, bool hq) {
     switch (r['status']) {
       case 'PENDING':
-        return _button('ສົ່ງ HQ', () async {
-          final ok = await _confirm('ສົ່ງ ${r['barcode']} ໄປສຳນັກງານໃຫຍ່');
-          if (ok) {
-            await _post('/repair/hq-fix/send', {'barcode': r['barcode']});
-          }
-        });
+        return _button('ສົ່ງ HQ', () async { if (await openSendHq(context, r['barcode'].toString()) && mounted) _reload(); });
       case 'SENT':
         if (hq == false) return null;
         return _button('ຮັບ', () async {
-          final ok = await _confirm('ຮັບ ${r['barcode']}');
-          if (ok) await _post('/repair/hq-fix/${r['id']}/receive', {});
+          if (await openReceiveHq(context, r) && mounted) _reload();
         });
       case 'RECEIVED':
         return hq ? _button('ແປງສຳເລັດ', () => _done(r)) : null;
@@ -251,6 +244,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
             child: Text(state?.$1 ?? '${r['status']}',
                 style: const TextStyle(fontSize: 12)),
           ),
+          FixDocsButton(r['docs'] as List? ?? const []),
           if (action != null) ...[const SizedBox(height: 8), action],
         ]),
       ]),
@@ -314,7 +308,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
                   : ListView.separated(
                       itemCount: rows.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (_, i) => _tile(rows[i], hq),
+                      itemBuilder: (_, i) => InkWell(onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => TerminalInfoPage({'barcode': rows[i]['barcode']}))); if (mounted) _reload(); }, child: _tile(rows[i], hq)),
                     ),
             ),
           ]);
