@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'widgets.dart';
+import 'type_image.dart';
+
+String _branchOf(Map r) => '${r['branchName'] ?? 'ບໍ່ຮູ້ສາຂາ'}';
 
 /// ສ້ອມແປງ Terminal: MA -> SENT -> RECEIVED -> DONE (GET/POST /repair/hq-fix)
 class TerminalFixPage extends StatefulWidget {
@@ -12,9 +15,61 @@ class TerminalFixPage extends StatefulWidget {
 class _TerminalFixPageState extends State<TerminalFixPage> {
   late Future<Map<String, dynamic>> _f = _load();
   bool _busy = false;
+  String _branch = ''; // '' = all branches
+  final _q = TextEditingController();
 
-  Future<Map<String, dynamic>> _load() async =>
-      Map<String, dynamic>.from(await Api.get('/repair/hq-fix'));
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  bool _match(Map r) {
+    if (_branch.isNotEmpty && _branchOf(r) != _branch) return false;
+    final k = _q.text.trim().toLowerCase();
+    return k.isEmpty ||
+        '${r['barcode']} ${r['atmId'] ?? ''} ${r['atmLocation'] ?? ''} ${_branchOf(r)}'
+            .toLowerCase()
+            .contains(k);
+  }
+
+  String _st = ''; // '' = all, else PENDING / SENT / RECEIVED / DONE
+
+  static const _states = <String, (String, IconData, Color)>{
+    'PENDING': ('ລໍຖ້າສົ່ງ', Icons.hourglass_bottom, Colors.orange),
+    'SENT': ('ກຳລັງສົ່ງ', Icons.local_shipping_outlined, Colors.blue),
+    'RECEIVED': ('ກຳລັງແປງ', Icons.build_outlined, Colors.deepPurple),
+    'DONE': ('ສຳເລັດ', Icons.check_circle_outline, Colors.green),
+  };
+
+  /// tickets + pending MA terminals in one list, with type picture from /terminals
+  Future<Map<String, dynamic>> _load() async {
+    final d = Map<String, dynamic>.from(await Api.get('/repair/hq-fix'));
+    final info = <String, Map>{};
+    try {
+      final t = await Api.get('/terminals?limit=5000');
+      for (final e in (t as List)) {
+        info['${e['barcode']}'] = e as Map;
+      }
+    } catch (e) {
+      debugPrint('[TFIX] terminals: $e');
+    }
+    Map<String, dynamic> row(Map r, String st) => {
+          ...Map<String, dynamic>.from(r),
+          'status': st,
+          'typeImage': info['${r['barcode']}']?['typeImage'],
+          'typeName': info['${r['barcode']}']?['typeName'],
+          'model': info['${r['barcode']}']?['model'],
+        };
+    return {
+      'isHq': d['isHq'],
+      'rows': [
+        for (final r in (d['pending'] as List? ?? [])) row(r as Map, 'PENDING'),
+        for (final r in (d['tickets'] as List? ?? []))
+          row(r as Map, '${r['status']}'),
+      ],
+    };
+  }
 
   void _reload() => setState(() {
         _f = _load();
@@ -43,7 +98,10 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
       await Api.post(path, body);
       if (mounted) _reload();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -63,20 +121,139 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
     await _post('/repair/hq-fix/${t['id']}/done', {'parts': parts});
   }
 
-  Widget _list(List rows, Widget? Function(Map) action) {
-    if (rows.isEmpty) return const Center(child: Text('ບໍ່ມີລາຍການ'));
-    return ListView.separated(
-      itemCount: rows.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (_, i) {
-        final r = rows[i] as Map;
-        return ListTile(
-          title: Text('${r['barcode']}'),
-          subtitle: Text(
-              'ຕູ້ ${r['atmId'] ?? '-'}  ${r['branchName'] ?? ''}'),
-          trailing: action(r),
-        );
-      },
+  Widget _stateBar(List<Map<String, dynamic>> rows) => Row(children: [
+        for (final e in _states.entries)
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _st = _st == e.key ? '' : e.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _st == e.key
+                      ? e.value.$3.withValues(alpha: 0.15)
+                      : null,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(children: [
+                  Badge(
+                    label: Text(
+                        '${rows.where((r) => r['status'] == e.key).length}'),
+                    isLabelVisible: rows.any((r) => r['status'] == e.key),
+                    child: Icon(e.value.$2,
+                        size: 28, color: _st == e.key ? e.value.$3 : null),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(e.value.$1, style: const TextStyle(fontSize: 12)),
+                ]),
+              ),
+            ),
+          ),
+      ]);
+
+  Widget _filters(List<Map<String, dynamic>> all) {
+    final names = <String>{for (final r in all) _branchOf(r)}.toList()..sort();
+    if (_branch.isNotEmpty && names.contains(_branch) == false) {
+      names.add(_branch);
+    }
+    return Column(children: [
+      TextField(
+        controller: _q,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          isDense: true,
+          prefixIcon: const Icon(Icons.search),
+          hintText: 'ຄົ້ນຫາ: Barcode, ຕູ້ ATM, ສະຖານທີ່, ສາຂາ',
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(_q.clear)),
+        ),
+      ),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(
+        initialValue: _branch,
+        isExpanded: true,
+        decoration: const InputDecoration(
+            isDense: true, labelText: 'ສາຂາ', border: OutlineInputBorder()),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('ທຸກສາຂາ')),
+          for (final n in names) DropdownMenuItem(value: n, child: Text(n)),
+        ],
+        onChanged: (v) => setState(() => _branch = v ?? ''),
+      ),
+    ]);
+  }
+
+  Widget? _action(Map r, bool hq) {
+    switch (r['status']) {
+      case 'PENDING':
+        return _button('ສົ່ງ HQ', () async {
+          final ok = await _confirm('ສົ່ງ ${r['barcode']} ໄປສຳນັກງານໃຫຍ່');
+          if (ok) {
+            await _post('/repair/hq-fix/send', {'barcode': r['barcode']});
+          }
+        });
+      case 'SENT':
+        if (hq == false) return null;
+        return _button('ຮັບ', () async {
+          final ok = await _confirm('ຮັບ ${r['barcode']}');
+          if (ok) await _post('/repair/hq-fix/${r['id']}/receive', {});
+        });
+      case 'RECEIVED':
+        return hq ? _button('ແປງສຳເລັດ', () => _done(r)) : null;
+      default:
+        return null;
+    }
+  }
+
+  String _date(dynamic v) {
+    final d = DateTime.tryParse('${v ?? ''}')?.toLocal();
+    return d == null ? '' : d.toString().substring(0, 16);
+  }
+
+  Widget _tile(Map<String, dynamic> r, bool hq) {
+    final state = _states[r['status']];
+    final color = state?.$3 ?? Colors.grey;
+    final muted = TextStyle(
+        fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final when = _date(r['doneAt'] ?? r['receivedAt'] ?? r['sentAt']);
+    final action = _action(r, hq);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        typeThumb(context, '${r['typeImage'] ?? ''}', size: 56),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${r['barcode']} · ${_branchOf(r)}',
+                    style: const TextStyle(fontSize: 16)),
+                Text(
+                    [r['typeName'], r['model'], when]
+                        .where((x) => '${x ?? ''}'.isNotEmpty)
+                        .join(' · '),
+                    style: muted),
+                Text('ATM ${r['atmId'] ?? '-'}  ${r['atmLocation'] ?? ''}',
+                    style: muted),
+              ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              border: Border.all(color: color),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(state?.$1 ?? '${r['status']}',
+                style: const TextStyle(fontSize: 12)),
+          ),
+          if (action != null) ...[const SizedBox(height: 8), action],
+        ]),
+      ]),
     );
   }
 
@@ -85,61 +262,63 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('ສ້ອມແປງ Terminal'),
-          actions: [
-            IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))
-          ],
-          bottom: const TabBar(tabs: [
-            Tab(text: 'ລໍຖ້າສົ່ງ'),
-            Tab(text: 'ກຳລັງສົ່ງ'),
-            Tab(text: 'ກຳລັງແປງ'),
-            Tab(text: 'ສຳເລັດ'),
-          ]),
-        ),
-        body: FutureBuilder<Map<String, dynamic>>(
-          future: _f,
-          builder: (context, s) {
-            if (s.hasError) return ErrorView(s.error ?? '', _reload);
-            if (s.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final d = s.data ?? {};
-            final hq = d['isHq'] == true;
-            final tickets = (d['tickets'] as List?) ?? [];
-            List by(String st) =>
-                tickets.where((t) => t['status'] == st).toList();
-            return TabBarView(children: [
-              _list(
-                  (d['pending'] as List?) ?? [],
-                  (r) => _button('ສົ່ງ HQ', () async {
-                        final ok = await _confirm(
-                            'ສົ່ງ ${r['barcode']} ໄປສຳນັກງານໃຫຍ່');
-                        if (ok) {
-                          await _post('/repair/hq-fix/send',
-                              {'barcode': r['barcode']});
-                        }
-                      })),
-              _list(
-                  by('SENT'),
-                  (r) => hq
-                      ? _button('ຮັບ', () async {
-                          final ok = await _confirm('ຮັບ ${r['barcode']}');
-                          if (ok) {
-                            await _post(
-                                '/repair/hq-fix/${r['id']}/receive', {});
-                          }
-                        })
-                      : null),
-              _list(by('RECEIVED'),
-                  (r) => hq ? _button('ແປງສຳເລັດ', () => _done(r)) : null),
-              _list(by('DONE'), (r) => const Text('Ready')),
-            ]);
-          },
-        ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ສ້ອມແປງ Terminal'),
+        actions: [
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))
+        ],
+      ),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _f,
+        builder: (context, s) {
+          if (s.hasError) return ErrorView(s.error ?? '', _reload);
+          if (s.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final d = s.data ?? {};
+          final hq = d['isHq'] == true;
+          final all = (d['rows'] as List? ?? []).cast<Map<String, dynamic>>();
+          final found = all.where(_match).toList();
+          final rows = _st.isEmpty
+              ? found
+              : found.where((r) => r['status'] == _st).toList();
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Column(children: [
+                Row(children: [
+                  const Text('ສະຖານະສ້ອມແປງ',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  TextButton(
+                      onPressed: () => setState(() => _st = ''),
+                      child: const Text('ເບິ່ງທັງໝົດ')),
+                ]),
+                _stateBar(found),
+                const SizedBox(height: 8),
+                _filters(all),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${rows.length} / ${all.length} ລາຍການ'),
+                  ),
+                ),
+              ]),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: rows.isEmpty
+                  ? const Center(child: Text('ບໍ່ມີລາຍການ'))
+                  : ListView.separated(
+                      itemCount: rows.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) => _tile(rows[i], hq),
+                    ),
+            ),
+          ]);
+        },
       ),
     );
   }
