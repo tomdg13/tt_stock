@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const defaultBaseUrl =
-    'https://dehome.ldblao.la/atm-api/v1/endpointAtmstock/api';
+    'http://10.0.1.53:2223/api';
 
 /// true while a user is signed in; main.dart listens to this.
 final ValueNotifier<bool> loggedIn = ValueNotifier(false);

@@ -31,6 +31,10 @@ Future<bool> openDoneHq(BuildContext context, Map ticket, List parts) =>
         '/repair/hq-fix/${ticket['id']}/done',
         {'parts': jsonEncode(parts)});
 
+Future<bool> openUploadPage(BuildContext context, String title, String action,
+        String path, Map<String, String> fields) =>
+    _openUpload(context, title, action, path, fields);
+
 Future<bool> _openUpload(BuildContext context, String title, String action,
         String path, Map<String, String> fields) async =>
     await Navigator.push<bool>(
@@ -360,7 +364,8 @@ class _PickAtmPageState extends State<_PickAtmPage> {
 /// list of attached files; pictures open in a viewer
 class FixDocsButton extends StatelessWidget {
   final List docs;
-  const FixDocsButton(this.docs, {super.key});
+  final String api;
+  const FixDocsButton(this.docs, {super.key, this.api = '/repair/hq-fix'});
 
   void _open(BuildContext context, Map d) {
     showDialog<void>(
@@ -368,7 +373,7 @@ class FixDocsButton extends StatelessWidget {
       builder: (c) => Dialog(
         child: InteractiveViewer(
           child: Image.network(
-            _url('/repair/hq-fix/doc/${d['id']}'),
+            _url('$api/doc/${d['id']}'),
             headers: {'Authorization': 'Bearer ${Api.token}'},
             errorBuilder: (_, e, __) => Padding(
                 padding: const EdgeInsets.all(24), child: Text('$e')),

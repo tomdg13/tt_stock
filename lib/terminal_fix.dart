@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'widgets.dart';
+import 'terminal_dispatch.dart';
 import 'terminal_fix_docs.dart';
 import 'terminal_actions.dart' show TerminalInfoPage;
 import 'type_image.dart';
@@ -261,6 +262,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
       appBar: AppBar(
         title: const Text('ສ້ອມແປງ Terminal'),
         actions: [
+          IconButton(icon: const Icon(Icons.local_shipping_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TerminalDispatchPage()))),
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))
         ],
       ),
