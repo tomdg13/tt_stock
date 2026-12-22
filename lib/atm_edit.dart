@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'atm_move.dart';
 import 'type_image.dart';
 import 'widgets.dart';
 
@@ -645,6 +646,15 @@ class _AtmEditPageState extends State<AtmEditPage> {
           item(Icons.close, 'ຍົກເລີກ',
               _saving ? null : () => Navigator.pop(context)),
           item(Icons.history, 'ປະຫວັດ', _saving ? null : _showHistory),
+          item(
+              Icons.drive_file_move_outlined,
+              'ຍ້າຍຕູ້',
+              _saving
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => AtmMovePage(widget.atmId)))),
           item(Icons.save, _saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ',
               _saving ? null : _save,
               primary: true),
