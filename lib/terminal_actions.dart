@@ -1,4 +1,6 @@
+import 'terminal_fault.dart';
 import 'package:pdf/pdf.dart' as bpdf;
+import 'terminal_fault.dart';
 import 'package:pdf/widgets.dart' as bw;
 import 'package:barcode/barcode.dart' as bwb;
 import 'package:printing/printing.dart' as bp;
@@ -675,6 +677,21 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
                   if (Api.can('ISSUE') || Api.can('REPORT_VIEW') || canManage)
                     act(Icons.receipt_long_outlined, 'ໃບເບີກ',
                         () => _openBill(m)),
+                  if (canManage && (inUse || state.toLowerCase() == 'ma'))
+                    act(
+                        Icons.report_problem_outlined,
+                        'ແຈ້ງເສຍ',
+                        _busy
+                            ? null
+                            : () => showFaultMenu(context,
+                                barcode: _barcode,
+                                isMa: state.toLowerCase() == 'ma',
+                                onBill: () => _openBill(m),
+                                onChange: () => _change(m),
+                                onSent: () {
+                                  widget.onChanged?.call();
+                                  Navigator.pop(context);
+                                })),
                   if (canManage)
                     act(Icons.swap_horiz, 'ປ່ຽນອຸປະກອນ',
                         (_busy || inUse == false) ? null : () => _change(m)),
