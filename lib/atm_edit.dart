@@ -543,7 +543,22 @@ class _AtmEditPageState extends State<AtmEditPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('ປະຫວັດ · ${widget.atmId}'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('ປະຫວັດ'),
+              const SizedBox(height: 4),
+              Text(
+                  [
+                    'ATM ${widget.atmId}',
+                    if (_val('atmLocation').isNotEmpty) _val('atmLocation'),
+                  ].join(' · '),
+                  style: Theme.of(ctx).textTheme.titleSmall),
+              if (_val('serialAtm').isNotEmpty)
+                Text('Serial: ${_val('serialAtm')}',
+                    style: Theme.of(ctx).textTheme.bodySmall),
+            ],
+          ),
           content: SizedBox(
             width: 520,
             child: groups.isEmpty
@@ -654,6 +669,12 @@ class _AtmEditPageState extends State<AtmEditPage> {
               children: [
                 Text('ATM ເລກທີ: ${widget.atmId}',
                     style: Theme.of(context).textTheme.headlineSmall),
+                if (_val('atmLocation').isNotEmpty)
+                  Text(_val('atmLocation'),
+                      style: Theme.of(context).textTheme.titleMedium),
+                if (_val('serialAtm').isNotEmpty)
+                  Text('Serial: ${_val('serialAtm')}',
+                      style: Theme.of(context).textTheme.bodyMedium),
                 if (status.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Chip(
