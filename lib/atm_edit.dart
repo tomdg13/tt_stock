@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'type_image.dart';
 import 'widgets.dart';
 
 const _groups = <String, Map<String, String>>{
   'ຂໍ້ມູນຕູ້': {
+    'atmType': 'ຍີ່ຫໍ້ (Type)',
     'atmLocation': 'ຊື່ຕູ້ ATM',
     'serialAtm': 'Serial',
-    'atmType': 'ຍີ່ຫໍ້ (Type)',
     'atmStatus': 'ສະຖານະ',
     'startDate': 'ວັນທີເລີ່ມໃຊ້',
     'cash': 'ຊະນິດໃບເງິນ',
@@ -33,6 +34,7 @@ const _groups = <String, Map<String, String>>{
 };
 
 const _icons = <String, IconData>{
+  'model': Icons.memory,
   'atmLocation': Icons.atm,
   'serialAtm': Icons.qr_code,
   'atmType': Icons.sell,
@@ -89,6 +91,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
   final _brandById = <String, String>{};
   Map<String, dynamic> _atm = {};
   final _lookups = <String, List<String>>{};
+  // ຂໍ້ມູນຮູບ: 'kind|val' -> ແຖວໃນ lookup, ຊື່ -> ແຖວ BRAND
+  final _lookupRows = <String, dynamic>{};
+  final _brandRows = <String, dynamic>{};
   String _version = '';
   String _error = '';
   bool _ready = false;
@@ -118,14 +123,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
     try {
       final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
       await _loadMaster();
-      // ຖ້າດຶງ lookup ບໍ່ໄດ້ ຊ່ອງເຫຼົ່ານັ້ນຈະເປັນຊ່ອງພິມຄືເກົ່າ
-      try {
-        for (final r in asList(await Api.get('/atm-lookups'))) {
-          (_lookups[pick(r, ['kind'])] ??= []).add(pick(r, ['val']));
-        }
-      } catch (e) {
-        debugPrint('atm-lookups: $e');
-      }
+      await _loadLookups();
       if (!mounted) return;
       setState(() {
         _atm = Map<String, dynamic>.from(d as Map);
@@ -141,6 +139,71 @@ class _AtmEditPageState extends State<AtmEditPage> {
     }
   }
 
+  // ຖ້າດຶງ lookup ບໍ່ໄດ້ ຊ່ອງເຫຼົ່ານັ້ນຈະເປັນຊ່ອງພິມຄືເກົ່າ
+  Future<void> _loadLookups() async {
+    try {
+      final rows = asList(await Api.get('/atm-lookups'));
+      _lookups.clear();
+      _lookupRows.clear();
+      for (final r in rows) {
+        final k = pick(r, ['kind']), v = pick(r, ['val']);
+        (_lookups[k] ??= []).add(v);
+        _lookupRows['$k|$v'] = r;
+      }
+    } catch (e) {
+      debugPrint('atm-lookups: $e');
+    }
+  }
+
+  // (folder, ແຖວຂໍ້ມູນ) ຂອງຄ່າທີ່ມີຮູບໄດ້
+  (String, dynamic) _imageRow(String key, String val) {
+    if (key == 'model') {
+      for (final m in _models) {
+        if (pick(m, ['legacyName']) == val) return ('models', m);
+      }
+      return ('models', null);
+    }
+    if (key == 'atmType') return ('brands', _brandRows[val]);
+    return ('atm-lookups', _lookupRows['$key|$val']);
+  }
+
+  String _imageFile(String key, String val) {
+    final row = _imageRow(key, val).$2;
+    return row == null ? '' : pick(row, ['imageFile']);
+  }
+
+  Future<void> _editImage(String key, String val) async {
+    if (val.isEmpty) return _msg('ເລືອກຄ່າກ່ອນ ຈຶ່ງໃສ່ຮູບ');
+    final master = key == 'model' || key == 'atmType';
+    if (!Api.can(master ? 'PRODUCT_MANAGE' : 'ATM_MANAGE')) return;
+    try {
+      // ຄ່າທີ່ຍັງບໍ່ມີໃນ lookup ໃຫ້ເພີ່ມກ່ອນ ເພື່ອໃຫ້ມີ ID
+      if (!master && _imageRow(key, val).$2 == null) {
+        await Api.post('/atm-lookups', {'kind': key, 'val': val});
+        await _loadLookups();
+      }
+      final (folder, row) = _imageRow(key, val);
+      if (row == null || !mounted) return;
+      final image = TypeImageController();
+      final ok = await _confirm(
+          val,
+          SizedBox(
+            width: 320,
+            child: TypeImageEditor(
+                existingFile: pick(row, ['imageFile']),
+                folder: folder,
+                controller: image),
+          ),
+          'ບັນທຶກຮູບ');
+      if (!ok || !image.dirty) return;
+      await image.apply(pick(row, ['id']), '/$folder');
+      master ? await _loadMaster() : await _loadLookups();
+      if (mounted) setState(() {});
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
   Future<void> _loadMaster() async {
     final models = asList(await Api.get('/models'));
     final brands = asList(await Api.get('/brands'));
@@ -149,6 +212,11 @@ class _AtmEditPageState extends State<AtmEditPage> {
       ..clear()
       ..addAll({
         for (final b in brands) pick(b, ['id']): pick(b, ['name'])
+      });
+    _brandRows
+      ..clear()
+      ..addAll({
+        for (final b in brands) pick(b, ['name']): b
       });
     _brandNames
       ..clear()
@@ -201,7 +269,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
     try {
       await Api.post('/brands', {'name': name});
       await _loadMaster();
-      if (mounted) setState(() => _c['atmType']!.text = name);
+      if (!mounted) return;
+      setState(() => _c['atmType']!.text = name);
+      await _editImage('atmType', name);
     } catch (e) {
       _msg('$e');
     }
@@ -250,6 +320,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
         _version = version;
         _c['atmType']!.text = _brandById[brandId] ?? _c['atmType']!.text;
       });
+      await _editImage('model', version);
     } catch (e) {
       _msg('$e');
     }
@@ -362,9 +433,11 @@ class _AtmEditPageState extends State<AtmEditPage> {
     }
   }
 
-  Widget _iconBox(IconData icon) {
+  Widget _iconBox(IconData icon, {String? imageKey, String val = ''}) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
+    final file = imageKey == null ? '' : _imageFile(imageKey, val);
+    final folder = imageKey == null ? '' : _imageRow(imageKey, val).$1;
+    final box = Container(
       margin: const EdgeInsets.all(6),
       width: 38,
       height: 38,
@@ -372,16 +445,45 @@ class _AtmEditPageState extends State<AtmEditPage> {
         color: cs.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icon, size: 20, color: cs.primary),
+      child: file.isEmpty
+          ? Icon(imageKey == null ? icon : Icons.add_a_photo_outlined,
+              size: 20, color: cs.primary)
+          : typeThumb(context, file, size: 38, icon: icon, folder: folder),
+    );
+    if (imageKey == null) return box;
+    return Tooltip(
+      message: 'ໃສ່ ຫຼື ປ່ຽນຮູບ',
+      child: InkWell(onTap: () => _editImage(imageKey, val), child: box),
     );
   }
 
-  InputDecoration _deco(String key, String label, {Widget? suffix}) =>
+  InputDecoration _deco(String key, String label,
+          {Widget? suffix, String? val}) =>
       InputDecoration(
         labelText: label,
-        prefixIcon: _iconBox(_icons[key] ?? Icons.memory),
+        prefixIcon: _iconBox(_icons[key] ?? Icons.memory,
+            imageKey: val == null ? null : key, val: val ?? ''),
         suffixIcon: suffix,
       );
+
+  // ລາຍການໃນ dropdown: ຮູບນ້ອຍ + ຊື່
+  DropdownMenuItem<String> _item(String key, String s) {
+    return DropdownMenuItem(
+      value: s,
+      child: Row(children: [
+        typeThumb(context, _imageFile(key, s),
+            size: 32,
+            icon: _icons[key] ?? Icons.memory,
+            folder: _imageRow(key, s).$1),
+        const SizedBox(width: 10),
+        Expanded(child: Text(s, overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+
+  List<Widget> _plain(Iterable<String> values) => [
+        for (final s in values) Text(s, overflow: TextOverflow.ellipsis),
+      ];
 
   Widget _header() {
     final cs = Theme.of(context).colorScheme;
@@ -441,11 +543,10 @@ class _AtmEditPageState extends State<AtmEditPage> {
       final r = await Api.post('/atm-lookups', {'kind': key, 'val': v.trim()});
       final saved = pick(Map<String, dynamic>.from(r as Map), ['val']);
       if (!mounted) return;
-      setState(() {
-        final list = _lookups[key] ??= [];
-        if (!list.contains(saved)) list.add(saved);
-        _c[key]!.text = saved;
-      });
+      await _loadLookups();
+      if (!mounted) return;
+      setState(() => _c[key]!.text = saved);
+      await _editImage(key, saved);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -502,12 +603,12 @@ class _AtmEditPageState extends State<AtmEditPage> {
         key: ValueKey('$key/$cur/${options.length}'),
         isExpanded: true,
         initialValue: cur.isEmpty ? null : cur,
-        decoration: _deco(key, label),
+        decoration: _deco(key, label, val: cur),
         items: [
-          for (final s in {...options, if (cur.isNotEmpty) cur})
-            DropdownMenuItem(
-                value: s, child: Text(s, overflow: TextOverflow.ellipsis)),
+          for (final s in {...options, if (cur.isNotEmpty) cur}) _item(key, s),
         ],
+        selectedItemBuilder: (_) =>
+            _plain({...options, if (cur.isNotEmpty) cur}),
         onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
       );
       if (key == 'atmType' && Api.can('PRODUCT_MANAGE')) {
@@ -550,11 +651,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
       key: ValueKey('model/$_version/${_brands.length}'),
       isExpanded: true,
       initialValue: _version.isEmpty ? null : _version,
-      decoration: _deco('model', 'Model'),
-      items: [
-        for (final v in _brands.keys)
-          DropdownMenuItem(value: v, child: Text(v)),
-      ],
+      decoration: _deco('model', 'Model', val: _version),
+      items: [for (final v in _brands.keys) _item('model', v)],
+      selectedItemBuilder: (_) => _plain(_brands.keys),
       onChanged: (v) => setState(() {
         _version = v ?? _version;
         // ເລືອກ Model ແລ້ວ ຍີ່ຫໍ້ປ່ຽນຕາມ
@@ -591,13 +690,14 @@ class _AtmEditPageState extends State<AtmEditPage> {
               ]),
               const SizedBox(height: 12),
               Wrap(spacing: 12, runSpacing: 12, children: [
-                if (fields.containsKey('atmLocation'))
-                  SizedBox(width: w, child: _model()),
-                for (final f in fields.entries)
+                // ຍີ່ຫໍ້ ຢູ່ເທິງສຸດ ແລ້ວຕາມດ້ວຍ Model
+                for (final f in fields.entries) ...[
                   SizedBox(
                     width: f.key == 'note' ? box.maxWidth : w,
                     child: _field(f.key, f.value),
                   ),
+                  if (f.key == 'atmType') SizedBox(width: w, child: _model()),
+                ],
               ]),
             ],
           );
