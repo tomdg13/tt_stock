@@ -40,7 +40,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
 
   static const _states = <String, (String, IconData, Color)>{
     'PENDING': ('ລໍຖ້າສົ່ງ', Icons.hourglass_bottom, Colors.orange),
-    'SENT': ('ກຳລັງສົ່ງ', Icons.local_shipping_outlined, Colors.blue),
+    'SENT': ('ສົ່ງມາ HQ', Icons.move_to_inbox_outlined, Colors.blue),
     'RECEIVED': ('ກຳລັງແປງ', Icons.build_outlined, Colors.deepPurple),
     'DONE': ('ສຳເລັດ', Icons.check_circle_outline, Colors.green),
   };
@@ -77,38 +77,6 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
   void _reload() => setState(() {
         _f = _load();
       });
-
-  Future<bool> _confirm(String msg) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          content: Text(msg),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('ຍົກເລີກ')),
-            FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('ຢືນຢັນ')),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<void> _post(String path, Map<String, dynamic> body) async {
-    setState(() => _busy = true);
-    try {
-      await Api.post(path, body);
-      if (mounted) _reload();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
   Future<void> _done(Map t) async {
     var parts = <Map<String, dynamic>>[];
@@ -262,7 +230,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
       appBar: AppBar(
         title: const Text('ສ້ອມແປງ Terminal'),
         actions: [
-          IconButton(icon: const Icon(Icons.local_shipping_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TerminalDispatchPage()))),
+          IconButton(tooltip: 'HQ ສົ່ງໄປສາຂາ', icon: const Icon(Icons.outbox_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TerminalDispatchPage()))),
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh))
         ],
       ),
