@@ -523,6 +523,121 @@ class _AtmEditPageState extends State<AtmEditPage> {
         for (final s in values) Text(s, overflow: TextOverflow.ellipsis),
       ];
 
+  // ປະຫວັດ: ໃຜແກ້ ເມື່ອໃດ ແກ້ຫຍັງ
+  Future<void> _showHistory() async {
+    try {
+      final labels = <String, String>{
+        for (final g in _groups.values) ...g,
+        'atmVersion': 'Model',
+        'stopDate': 'ວັນທີຢຸດ',
+      };
+      final rows = asList(
+          await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}/changes'));
+      // ລວມການແກ້ໄຂໃນເທື່ອດຽວກັນ (ເວລາ + ຜູ້ແກ້) ເປັນກຸ່ມດຽວ
+      final groups = <String, List<dynamic>>{};
+      for (final r in rows) {
+        final k = '${pick(r, ['changedAt'])} · ${pick(r, ['changedBy'])}';
+        (groups[k] ??= []).add(r);
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('ປະຫວັດ · ${widget.atmId}'),
+          content: SizedBox(
+            width: 520,
+            child: groups.isEmpty
+                ? const Text('ຍັງບໍ່ມີການແກ້ໄຂ')
+                : ListView(shrinkWrap: true, children: [
+                    for (final g in groups.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 4),
+                        child: Text(g.key,
+                            style: Theme.of(ctx).textTheme.titleSmall),
+                      ),
+                      for (final r in g.value)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 2),
+                          child: Text('${labels[pick(r, ['field'])] ?? pick(r, [
+                                        'field'
+                                      ])}: '
+                              '${pick(r, ['oldVal']).isEmpty ? '-' : pick(r, [
+                                      'oldVal'
+                                    ])}'
+                              '  →  '
+                              '${pick(r, ['newVal']).isEmpty ? '-' : pick(r, [
+                                      'newVal'
+                                    ])}'),
+                        ),
+                    ],
+                  ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('ປິດ')),
+          ],
+        ),
+      );
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
+  // ແຖບປຸ່ມລຸ່ມຈໍ ແບບ navigation: ຍົກເລີກ | ປະຫວັດ | ບັນທຶກ
+  Widget _bottomBar() {
+    final cs = Theme.of(context).colorScheme;
+    Widget item(IconData icon, String label, VoidCallback? onTap,
+        {bool primary = false}) {
+      final color = onTap == null
+          ? cs.onSurface.withValues(alpha: 0.38)
+          : primary
+              ? cs.primary
+              : cs.onSurfaceVariant;
+      return Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 56,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: primary && onTap != null
+                      ? cs.primary.withValues(alpha: 0.18)
+                      : null,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: color,
+                      fontWeight:
+                          primary ? FontWeight.w600 : FontWeight.normal)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: cs.surfaceContainer,
+      child: SafeArea(
+        child: Row(children: [
+          item(Icons.close, 'ຍົກເລີກ',
+              _saving ? null : () => Navigator.pop(context)),
+          item(Icons.history, 'ປະຫວັດ', _saving ? null : _showHistory),
+          item(Icons.save, _saving ? 'ກຳລັງບັນທຶກ...' : 'ບັນທຶກ',
+              _saving ? null : _save,
+              primary: true),
+        ]),
+      ),
+    );
+  }
+
   Widget _header() {
     final cs = Theme.of(context).colorScheme;
     final status = _c['atmStatus']!.text;
@@ -782,7 +897,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('ແກ້ໄຂຕູ້ · ${widget.atmId}')),
+      appBar: AppBar(
+        title: Text('ແກ້ໄຂຕູ້ · ${widget.atmId}'),
+      ),
       body: !_ready
           ? Center(
               child: _error.isEmpty
@@ -799,27 +916,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
               ),
             ),
       // ປຸ່ມບັນທຶກຄ້າງຢູ່ລຸ່ມຈໍ ບໍ່ຕ້ອງເລື່ອນລົງ
-      bottomNavigationBar: !_ready
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    OutlinedButton.icon(
-                        onPressed:
-                            _saving ? null : () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                        label: const Text('ຍົກເລີກ')),
-                    FilledButton.icon(
-                        onPressed: _saving ? null : _save,
-                        icon: const Icon(Icons.save),
-                        label: const Text('ບັນທຶກ')),
-                  ],
-                ),
-              ),
-            ),
+      bottomNavigationBar: !_ready ? null : _bottomBar(),
     );
   }
 }
