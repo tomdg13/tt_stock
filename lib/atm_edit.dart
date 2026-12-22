@@ -402,6 +402,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
   }
 
   Future<void> _save() async {
+    if (_version.isEmpty && _val('atmVersion').isNotEmpty) {
+      return _msg('ເລືອກ Model ໃຫ້ກົງກັບຍີ່ຫໍ້ກ່ອນບັນທຶກ');
+    }
     final body = <String, dynamic>{};
     for (final e in _c.entries) {
       final v = e.value.text.trim();
@@ -609,7 +612,13 @@ class _AtmEditPageState extends State<AtmEditPage> {
         ],
         selectedItemBuilder: (_) =>
             _plain({...options, if (cur.isNotEmpty) cur}),
-        onChanged: (v) => setState(() => _c[key]!.text = v ?? cur),
+        onChanged: (v) => setState(() {
+          _c[key]!.text = v ?? cur;
+          // ປ່ຽນຍີ່ຫໍ້ ແລ້ວ Model ທີ່ບໍ່ຕົງຖືກລ້າງ
+          if (key == 'atmType' && !_modelsOfBrand().contains(_version)) {
+            _version = '';
+          }
+        }),
       );
       if (key == 'atmType' && Api.can('PRODUCT_MANAGE')) {
         return _withButtons(drop, _addBrand,
@@ -646,24 +655,41 @@ class _AtmEditPageState extends State<AtmEditPage> {
     );
   }
 
+  // Model ສະແດງສະເພາະຂອງຍີ່ຫໍ້ທີ່ເລືອກ
+  List<String> _modelsOfBrand() {
+    final brand = _c['atmType']!.text.toLowerCase();
+    return [
+      for (final e in _brands.entries)
+        if (brand.isEmpty ||
+            e.value.toLowerCase() == brand ||
+            (e.value.isEmpty && e.key == _version))
+          e.key
+    ];
+  }
+
   Widget _model() {
+    final keys = _modelsOfBrand();
+    final valid = keys.contains(_version);
     final drop = DropdownButtonFormField<String>(
-      key: ValueKey('model/$_version/${_brands.length}'),
+      key: ValueKey('model/$_version/${_c['atmType']!.text}/${_brands.length}'),
       isExpanded: true,
-      initialValue: _version.isEmpty ? null : _version,
-      decoration: _deco('model', 'Model', val: _version),
-      items: [for (final v in _brands.keys) _item('model', v)],
-      selectedItemBuilder: (_) => _plain(_brands.keys),
+      initialValue: valid ? _version : null,
+      decoration: _deco('model', 'Model', val: valid ? _version : '').copyWith(
+        helperText: !valid && _version.isNotEmpty
+            ? 'Model ເດີມ ($_version) ບໍ່ຕົງກັບຍີ່ຫໍ້ - ເລືອກໃໝ່'
+            : null,
+      ),
+      items: [for (final v in keys) _item('model', v)],
+      selectedItemBuilder: (_) => _plain(keys),
       onChanged: (v) => setState(() {
         _version = v ?? _version;
-        // ເລືອກ Model ແລ້ວ ຍີ່ຫໍ້ປ່ຽນຕາມ
         final brand = _brands[_version] ?? '';
         if (brand.isNotEmpty) _c['atmType']!.text = brand;
       }),
     );
     if (!Api.can('PRODUCT_MANAGE')) return drop;
     return _withButtons(drop, _addModel,
-        _version.isEmpty ? null : () => _removeMaster(isModel: true));
+        !valid || _version.isEmpty ? null : () => _removeMaster(isModel: true));
   }
 
   // 3 ຖັນໃນຈໍກວ້າງ, 2 ຖັນໃນຈໍກາງ, 1 ຖັນໃນມືຖື
