@@ -94,6 +94,9 @@ class _AtmEditPageState extends State<AtmEditPage> {
   // ຂໍ້ມູນຮູບ: 'kind|val' -> ແຖວໃນ lookup, ຊື່ -> ແຖວ BRAND
   final _lookupRows = <String, dynamic>{};
   final _brandRows = <String, dynamic>{};
+  // ຄູ່ Group ID <-> ສາຂາ ຈາກຕູ້ທີ່ມີຢູ່ແລ້ວ
+  final _branchesByGroup = <String, Set<String>>{};
+  final _groupsByBranch = <String, Set<String>>{};
   String _version = '';
   String _error = '';
   bool _ready = false;
@@ -124,6 +127,7 @@ class _AtmEditPageState extends State<AtmEditPage> {
       final d = await Api.get('/atms/${Uri.encodeComponent(widget.atmId)}');
       await _loadMaster();
       await _loadLookups();
+      await _loadPairs();
       if (!mounted) return;
       setState(() {
         _atm = Map<String, dynamic>.from(d as Map);
@@ -153,6 +157,33 @@ class _AtmEditPageState extends State<AtmEditPage> {
     } catch (e) {
       debugPrint('atm-lookups: $e');
     }
+  }
+
+  Future<void> _loadPairs() async {
+    try {
+      _branchesByGroup.clear();
+      _groupsByBranch.clear();
+      for (final a in asList(await Api.get('/atms?limit=1000'))) {
+        final g = pick(a, ['atmGroupId']).trim();
+        final b = pick(a, ['atmBranchId']).trim();
+        if (g.isEmpty || b.isEmpty || g == 'null' || b == 'null') continue;
+        (_branchesByGroup[g] ??= {}).add(b);
+        (_groupsByBranch[b] ??= {}).add(g);
+      }
+    } catch (e) {
+      debugPrint('atm pairs: $e');
+    }
+  }
+
+  // ສາຂາສະແດງສະເພາະຂອງ Group ທີ່ເລືອກ (ຖ້າ Group ບໍ່ມີຕູ້ ສະແດງທັງໝົດ)
+  List<String> _branchesOfGroup() {
+    final all = _lookups['atmBranchId'] ?? <String>[];
+    final ok = _branchesByGroup[_c['atmGroupId']!.text.trim()];
+    if (ok == null || ok.isEmpty) return all;
+    return [
+      for (final b in all)
+        if (ok.contains(b)) b
+    ];
   }
 
   // (folder, ແຖວຂໍ້ມູນ) ຂອງຄ່າທີ່ມີຮູບໄດ້
@@ -405,6 +436,10 @@ class _AtmEditPageState extends State<AtmEditPage> {
     if (_version.isEmpty && _val('atmVersion').isNotEmpty) {
       return _msg('ເລືອກ Model ໃຫ້ກົງກັບຍີ່ຫໍ້ກ່ອນບັນທຶກ');
     }
+    if (_c['atmBranchId']!.text.trim().isEmpty &&
+        _val('atmBranchId').isNotEmpty) {
+      return _msg('ເລືອກສາຂາໃຫ້ກົງກັບ Group ກ່ອນບັນທຶກ');
+    }
     final body = <String, dynamic>{};
     for (final e in _c.entries) {
       final v = e.value.text.trim();
@@ -597,9 +632,11 @@ class _AtmEditPageState extends State<AtmEditPage> {
         ? <String>{..._statuses, ...?_lookups[key]}.toList()
         : key == 'atmType'
             ? _brandNames
-            : addable
-                ? (_lookups[key] ?? <String>[])
-                : null;
+            : key == 'atmBranchId' && addable
+                ? _branchesOfGroup()
+                : addable
+                    ? (_lookups[key] ?? <String>[])
+                    : null;
     if (options != null) {
       final cur = _c[key]!.text;
       final drop = DropdownButtonFormField<String>(
@@ -617,6 +654,16 @@ class _AtmEditPageState extends State<AtmEditPage> {
           // ປ່ຽນຍີ່ຫໍ້ ແລ້ວ Model ທີ່ບໍ່ຕົງຖືກລ້າງ
           if (key == 'atmType' && !_modelsOfBrand().contains(_version)) {
             _version = '';
+          }
+          // ປ່ຽນ Group ແລ້ວ ສາຂາທີ່ບໍ່ຕົງຖືກລ້າງ
+          if (key == 'atmGroupId' &&
+              !_branchesOfGroup().contains(_c['atmBranchId']!.text.trim())) {
+            _c['atmBranchId']!.text = '';
+          }
+          // ເລືອກສາຂາທີ່ຢູ່ໃນ Group ດຽວ ໃຫ້ Group ປ່ຽນຕາມ
+          if (key == 'atmBranchId') {
+            final g = _groupsByBranch[_c[key]!.text.trim()];
+            if (g != null && g.length == 1) _c['atmGroupId']!.text = g.first;
           }
         }),
       );
