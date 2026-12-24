@@ -29,6 +29,12 @@ const _groups = <String, Map<String, String>>{
     'atmLong': 'Longitude',
     'accElectric': 'ບັນຊີໄຟຟ້າ',
   },
+  'ບັນຊີ Core Banking': {
+    'accCash': 'ບັນຊີເງິນສົດໃນຕູ້',
+    'accFront': 'ບັນຊີລ່ອງໜ້າ',
+    'accRemain': 'ບັນຊີເງິນເຫຼືອຕູ້',
+    'accShort': 'ບັນຊີເງິນຂາດຕູ້',
+  },
   'ໝາຍເຫດ': {
     'note': 'ໝາຍເຫດ',
   },
@@ -54,6 +60,10 @@ const _icons = <String, IconData>{
   'atmLat': Icons.location_on,
   'atmLong': Icons.location_on,
   'accElectric': Icons.bolt,
+  'accCash': Icons.savings,
+  'accFront': Icons.account_balance_wallet,
+  'accRemain': Icons.price_check,
+  'accShort': Icons.money_off,
   'note': Icons.edit_note,
 };
 
@@ -61,6 +71,7 @@ const _sectionIcons = <String, IconData>{
   'ຂໍ້ມູນຕູ້': Icons.info,
   'ເຄືອຂ່າຍ': Icons.wifi,
   'ສະຖານທີ່': Icons.place,
+  'ບັນຊີ Core Banking': Icons.account_balance,
   'ໝາຍເຫດ': Icons.description,
 };
 
@@ -739,6 +750,54 @@ class _AtmEditPageState extends State<AtmEditPage> {
     }
   }
 
+  // ຊື່ພາສາລາວ (ໃຊ້ໃນເອກະສານທາງການ)
+  Future<void> _editLao(String key, String val) async {
+    final row = _lookupRows['$key|$val'];
+    var lao = row == null ? '' : _val2(pick(row, ['valLao']));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ຊື່ພາສາລາວ'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(alignment: Alignment.centerLeft, child: Text(val)),
+            TextFormField(
+              initialValue: lao,
+              autofocus: true,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                  labelText: 'ຊື່ລາວ ເຊັ່ນ ສາຂາ ຜົ້ງສາລີ',
+                  helperText:
+                      'ຂຽນຊື່ເຕັມຕາມທາງການ ລວມຄຳ ສາຂາ/ສາຂາພາກ/ໜ່ວຍບໍລິການ'),
+              onChanged: (s) => lao = s,
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ຍົກເລີກ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('ບັນທຶກ')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Api.post(
+          '/atm-lookups/lao', {'kind': key, 'val': val, 'lao': lao.trim()});
+      await _loadLookups();
+      if (mounted) setState(() {});
+      _msg('ບັນທຶກຊື່ລາວແລ້ວ');
+    } catch (e) {
+      _msg('$e');
+    }
+  }
+
+  String _val2(String v) => v.trim() == 'null' ? '' : v.trim();
+
   Future<void> _removeValue(String key, String val) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -834,6 +893,12 @@ class _AtmEditPageState extends State<AtmEditPage> {
                   : () => _removeValue(key, cur),
           icon: const Icon(Icons.remove_circle_outline),
         ),
+        if (key == 'atmBranchId')
+          IconButton(
+            tooltip: 'ຊື່ພາສາລາວ (ສຳລັບເອກະສານ)',
+            onPressed: cur.isEmpty ? null : () => _editLao(key, cur),
+            icon: const Icon(Icons.translate),
+          ),
       ]);
     }
     final isDate = key == 'startDate';

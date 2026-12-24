@@ -6,6 +6,8 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:file_picker/file_picker.dart';
 import 'api.dart';
+import 'product_images.dart' show productImageUrl;
+import 'terminal_actions.dart' show ScanBarcodePage, PickProductPage;
 
 /// Bill / documents sent with a terminal to Head Office.
 /// true = sent
@@ -23,24 +25,29 @@ Future<bool> openReceiveHq(BuildContext context, Map ticket) => _openUpload(
     '/repair/hq-fix/${ticket['id']}/receive',
     {});
 
-Future<bool> openDoneHq(BuildContext context, Map ticket, List parts) =>
-    _openUpload(
-        context,
-        'ແປງສຳເລັດ - ${ticket['barcode']} (ອາໄຫຼ່ ${parts.length})',
-        'ຢືນຢັນແປງສຳເລັດ → Ready',
-        '/repair/hq-fix/${ticket['id']}/done',
-        {'parts': jsonEncode(parts)});
+/// Head Office: parts are taken from the Head Office stock (branch fixed)
+Future<bool> openDoneHq(BuildContext context, Map ticket) => _openUpload(
+    context,
+    'ແປງສຳເລັດ - ${ticket['barcode']}',
+    'ຢືນຢັນແປງສຳເລັດ → Ready',
+    '/repair/hq-fix/${ticket['id']}/done',
+    {},
+    partsFor: ticket['atmId'] == null ? null : ticket);
 
 Future<bool> openUploadPage(BuildContext context, String title, String action,
         String path, Map<String, String> fields) =>
     _openUpload(context, title, action, path, fields);
 
 Future<bool> _openUpload(BuildContext context, String title, String action,
-        String path, Map<String, String> fields) async =>
+        String path, Map<String, String> fields,
+        {Map? partsFor, int? partsBranchId, bool branchPicker = false}) async =>
     await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-            builder: (_) => _UploadPage(title, action, path, fields))) ==
+            builder: (_) => _UploadPage(title, action, path, fields,
+                partsFor: partsFor,
+                partsBranchId: partsBranchId,
+                branchPicker: branchPicker))) ==
     true;
 
 const _types = {
@@ -60,7 +67,8 @@ const _stages = {
   'SEND': 'ສົ່ງ',
   'RECEIVE': 'ຮັບ',
   'DONE': 'ແປງ',
-  'SCRAP': 'ແປງບໍ່ໄດ້'
+  'SCRAP': 'ແປງບໍ່ໄດ້',
+  'SELF': 'ແປງເອງ'
 };
 
 String fixStatusLabel(dynamic s) =>
@@ -78,7 +86,11 @@ class _Doc {
 class _UploadPage extends StatefulWidget {
   final String title, action, path;
   final Map<String, String> fields;
-  const _UploadPage(this.title, this.action, this.path, this.fields);
+  final Map? partsFor; // when set, the page also lists spare parts to pick
+  final int? partsBranchId; // stock branch (Head Office when null)
+  final bool branchPicker; // true: choose the stock branch, false: Head Office
+  const _UploadPage(this.title, this.action, this.path, this.fields,
+      {this.partsFor, this.partsBranchId, this.branchPicker = false});
   @override
   State<_UploadPage> createState() => _UploadPageState();
 }
@@ -88,6 +100,221 @@ class _UploadPageState extends State<_UploadPage> {
   final _note = TextEditingController();
   bool _busy = false;
   String? _error;
+  // spare parts (same look as the withdrawal page)
+  final _qty = <String, int>{};
+  final _names = <String, String>{};
+  final _img = <String, String>{};
+  List _branches = [];
+  dynamic _branchId;
+  Map<String, dynamic> _term = {}, _atm = {};
+
+  bool get _withParts => widget.partsFor != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_withParts) _initParts();
+  }
+
+  Future<void> _initParts() async {
+    try {
+      final bc = '${widget.partsFor?['barcode']}';
+      final t = await Api.get('/terminals/${Uri.encodeComponent(bc)}');
+      if (t is Map) _term = Map<String, dynamic>.from(t);
+      final atmId = '${widget.partsFor?['atmId'] ?? ''}';
+      if (atmId.isNotEmpty && atmId != 'null') {
+        final a = await Api.get('/atms/${Uri.encodeComponent(atmId)}');
+        if (a is Map) _atm = Map<String, dynamic>.from(a);
+      }
+      final list = await Api.get('/withdrawals/branches') as List;
+      dynamic pick;
+      if (widget.branchPicker) {
+        for (final b in list) {
+          if ('${b['id']}' == '${widget.partsBranchId}') pick = b['id'];
+        }
+        if (pick == null && list.length == 1) pick = list.first['id'];
+      } else {
+        for (final b in list) {
+          if ('${b['isHq']}' == '1') pick = b['id'];
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _branches = list;
+          _branchId = pick;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  void _msg(String m) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    }
+  }
+
+  Future<void> _pickPart() async {
+    if (_branchId == null) {
+      _msg('ກະລຸນາເລືອກສາຂາກ່ອນ');
+      return;
+    }
+    final row = await Navigator.push<Map<String, dynamic>>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PickProductPage(
+                branchId: _branchId,
+                terminalType: '${_term['typeName'] ?? ''}',
+                terminalTypeId: '${_term['typeId'] ?? ''}',
+                terminal: _term,
+                atm: _atm)));
+    if (row == null || mounted == false) return;
+    final id = '${row['id'] ?? row['productId'] ?? ''}';
+    if (id.isEmpty) return;
+    setState(() {
+      _names[id] = '${row['name'] ?? id}';
+      _qty[id] = (_qty[id] ?? 0) + 1;
+    });
+    _loadImg(id);
+  }
+
+  Future<void> _scanPart() async {
+    if (_branchId == null) {
+      _msg('ກະລຸນາເລືອກສາຂາກ່ອນ');
+      return;
+    }
+    final nav = Navigator.of(context);
+    while (mounted) {
+      final raw = await nav.push<String>(
+          MaterialPageRoute(builder: (_) => const ScanBarcodePage()));
+      if (raw == null || raw.trim().isEmpty || mounted == false) return;
+      try {
+        final r = await Api.get(
+            '/products/by-barcode/${Uri.encodeComponent(raw.trim())}');
+        final id =
+            r is Map && r['productId'] != null ? '${r['productId']}' : '';
+        if (id.isEmpty) {
+          _msg('ບໍ່ພົບສິນຄ້າ: $raw');
+          continue;
+        }
+        final p = await Api.get('/products/$id');
+        setState(() {
+          _names[id] = p is Map ? '${p['name'] ?? id}' : id;
+          _qty[id] = (_qty[id] ?? 0) + 1;
+        });
+        _loadImg(id);
+      } catch (e) {
+        if (mounted) setState(() => _error = '$e');
+        return;
+      }
+    }
+  }
+
+  Future<void> _loadImg(String id) async {
+    if (_img.containsKey(id)) return;
+    _img[id] = '';
+    try {
+      final d = await Api.get('/products/${Uri.encodeComponent(id)}/images');
+      if (d is List && d.isNotEmpty && d.first is Map) {
+        final u = '${(d.first as Map)['url'] ?? ''}';
+        if (mounted && u.isNotEmpty) setState(() => _img[id] = u);
+      }
+    } catch (e) {
+      debugPrint('image load failed for $id: $e');
+    }
+  }
+
+  Widget _thumb(String id) {
+    final url = productImageUrl(_img[id] ?? '');
+    final box = Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8)),
+      child: const Icon(Icons.memory, size: 24),
+    );
+    if (url.isEmpty) return box;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(url,
+          width: 48,
+          height: 48,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => box),
+    );
+  }
+
+  Widget _partsSection() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<dynamic>(
+              initialValue:
+                  _branches.any((b) => b['id'] == _branchId) ? _branchId : null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                  labelText: widget.branchPicker
+                      ? 'ເບີກຈາກສາຂາ'
+                      : 'ເບີກຈາກ Head Office'),
+              items: [
+                for (final b in _branches)
+                  DropdownMenuItem(
+                      value: b['id'], child: Text('${b['name']}')),
+              ],
+              onChanged: (_busy || widget.branchPicker == false)
+                  ? null
+                  : (v) => setState(() {
+                        _branchId = v;
+                        _qty.clear();
+                        _names.clear();
+                      }),
+            ),
+            const SizedBox(height: 12),
+            if (_qty.isEmpty)
+              const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Center(
+                      child: Text('ຍັງບໍ່ໄດ້ເລືອກອາໄຫຼ່ (ແປງໂດຍບໍ່ໃຊ້ອາໄຫຼ່ໄດ້)'))),
+            for (final id in _qty.keys)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: _thumb(id),
+                title: Text(_names[id] ?? id),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                                if ((_qty[id] ?? 1) > 1) {
+                                  _qty[id] = (_qty[id] ?? 1) - 1;
+                                } else {
+                                  _qty.remove(id);
+                                }
+                              })),
+                  Text('${_qty[id]}'),
+                  IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _qty[id] = (_qty[id] ?? 0) + 1)),
+                ]),
+              ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('ສະແກນ'),
+              onPressed: (_busy || _branchId == null) ? null : _scanPart,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.list_alt),
+              label: const Text('ເລືອກອາໄຫຼ່ຈາກລາຍການ'),
+              onPressed: (_busy || _branchId == null) ? null : _pickPart,
+            ),
+            const Divider(height: 32),
+          ]);
 
   @override
   void dispose() {
@@ -149,6 +376,10 @@ class _UploadPageState extends State<_UploadPage> {
   }
 
   Future<void> _send() async {
+    if (_withParts && _branchId == null) {
+      setState(() => _error = 'ກະລຸນາເລືອກສາຂາກ່ອນ');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -159,6 +390,13 @@ class _UploadPageState extends State<_UploadPage> {
         req.headers['Authorization'] = 'Bearer ${Api.token}';
       }
       req.fields.addAll(widget.fields);
+      if (_withParts) {
+        req.fields['branchId'] = '$_branchId';
+        req.fields['parts'] = jsonEncode([
+          for (final e in _qty.entries)
+            {'productId': int.parse(e.key), 'qty': e.value}
+        ]);
+      }
       req.fields['note'] = _note.text.trim();
       for (final f in _files) {
         final type = _types[f.name.split('.').last.toLowerCase()];
@@ -186,6 +424,7 @@ class _UploadPageState extends State<_UploadPage> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (widget.partsFor != null) _partsSection(),
         OutlinedButton.icon(
             onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.add),
@@ -275,6 +514,20 @@ class FixMoreButton extends StatelessWidget {
     if (ok) onDone();
   }
 
+  /// the branch fixes the MA terminal itself with its own stock: one page
+  Future<void> _self(BuildContext context) async {
+    final ok = await _openUpload(
+        context,
+        'ແປງເອງ - ${ticket['barcode']}',
+        'ຢືນຢັນແປງສຳເລັດ → Ready',
+        '/repair/hq-fix/self-fix',
+        {'barcode': '${ticket['barcode']}'},
+        partsFor: ticket['atmId'] == null ? null : ticket,
+        partsBranchId: int.tryParse('${ticket['stockBranchId']}'),
+        branchPicker: true);
+    if (ok) onDone();
+  }
+
   Future<void> _setAtm(BuildContext context) async {
     final atmId = await Navigator.push<String>(
         context, MaterialPageRoute(builder: (_) => const _PickAtmPage()));
@@ -287,6 +540,7 @@ class FixMoreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = '${ticket['status']}';
     final items = <String, String>{
+      if (st == 'PENDING') 'self': 'ແປງເອງ (ໃຊ້ອາໄຫຼ່ສາຂາ)',
       if (isHq && (st == 'SENT' || st == 'RECEIVED')) 'atm': 'ເລືອກຕູ້ຕົ້ນທາງ',
       if (st == 'SENT') 'cancel': 'ຍົກເລີກການສົ່ງ',
       if (isHq && st == 'RECEIVED') 'scrap': 'ແປງບໍ່ໄດ້ → No Use',
@@ -296,9 +550,11 @@ class FixMoreButton extends StatelessWidget {
       icon: const Icon(Icons.more_horiz),
       onSelected: (v) => v == 'atm'
           ? _setAtm(context)
-          : v == 'cancel'
-              ? _cancel(context)
-              : _scrap(context),
+          : v == 'self'
+              ? _self(context)
+              : v == 'cancel'
+                  ? _cancel(context)
+                  : _scrap(context),
       itemBuilder: (_) => [
         for (final e in items.entries)
           PopupMenuItem(value: e.key, child: Text(e.value)),

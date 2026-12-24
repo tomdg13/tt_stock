@@ -11,6 +11,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'ldb_letterhead.dart'
+    show LdbLetterhead, loadLetterhead, ldbPdfBackground;
 import 'product_images.dart';
 import 'type_image.dart';
 import 'widgets.dart';
@@ -40,6 +42,10 @@ const _fields = <_F>[
   _F('accAtm', 'ບັນຊີຕູ້ ATM', 'accAtm', true),
   _F('accIsp', 'ບັນຊີ ISP', 'accIsp', true),
   _F('accElectric', 'ບັນຊີໄຟຟ້າ', 'accElectric', true),
+  _F('accCash', 'ບັນຊີເງິນສົດໃນຕູ້', 'accCash', true),
+  _F('accFront', 'ບັນຊີລ່ອງໜ້າ', 'accFront', true),
+  _F('accRemain', 'ບັນຊີເງິນເຫຼືອຕູ້', 'accRemain', true),
+  _F('accShort', 'ບັນຊີເງິນຂາດຕູ້', 'accShort', true),
   _F('effectiveDate', 'ວັນທີມີຜົນ (yyyyMMdd)', null, false),
   _F('note', 'ໝາຍເຫດ', 'note', true),
   _F('reason', 'ເຫດຜົນ', null, false),
@@ -533,131 +539,257 @@ class _AtmMovePageState extends State<AtmMovePage> {
         pw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT.ttf'));
     final bold = pw.Font.ttf(
         await rootBundle.load('assets/fonts/Phetsarath-OT-Bold.ttf'));
-    final doc =
-        pw.Document(theme: pw.ThemeData.withFont(base: font, bold: bold));
+    // Phetsarath ບໍ່ມີຕົວອັກສອນ A-Z ຈຶ່ງໃຊ້ຟອນຕ໌ສຳຮອງ
+    var fallback = <pw.Font>[];
+    try {
+      fallback = [
+        await PdfGoogleFonts.notoSansRegular(),
+        await PdfGoogleFonts.notoSansBold()
+      ];
+    } catch (e) {
+      _msg(
+          'ໂຫຼດຟອນຕ໌ອັກສອນອັງກິດບໍ່ໄດ້ (ຕ້ອງມີອິນເຕີເນັດ) ຕົວ A-Z ອາດບໍ່ຂຶ້ນໃນເອກະສານ');
+    }
+    final doc = pw.Document(
+        theme: pw.ThemeData.withFont(
+            base: font, bold: bold, fontFallback: fallback));
     String old(String k) => _clean(pick(_atm, [k]));
     String nw(String k) => _c[k]!.text.trim();
-    final branch = _branchName(old('atmBranchId'));
+    // ຊື່ສາຂາເປັນພາສາລາວ (VAL_LAO) ຖ້າບໍ່ມີໃຊ້ຊື່ອັງກິດ
+    String laoOf(String v) {
+      final r = _lookupRows['atmBranchId|$v'];
+      return r == null ? '' : _clean(pick(r, ['valLao']));
+    }
+
+    String branchTitle(String v) {
+      final l = laoOf(v);
+      return l.isNotEmpty ? l : 'ສາຂາ ${_branchName(v)}';
+    }
+
+    String branchDisp(String v) {
+      final l = laoOf(v);
+      if (l.isEmpty) return v;
+      final code = v.contains(' ') ? v.substring(0, v.indexOf(' ')) : v;
+      return '$code $l';
+    }
+
+    final branchT = branchTitle(old('atmBranchId'));
+    const months = [
+      'ມັງກອນ',
+      'ກຸມພາ',
+      'ມີນາ',
+      'ເມສາ',
+      'ພຶດສະພາ',
+      'ມິຖຸນາ',
+      'ກໍລະກົດ',
+      'ສິງຫາ',
+      'ກັນຍາ',
+      'ຕຸລາ',
+      'ພະຈິກ',
+      'ທັນວາ'
+    ];
     final d = DateTime.now();
-    final date =
-        '${'${d.day}'.padLeft(2, '0')}/${'${d.month}'.padLeft(2, '0')}/${d.year}';
+    final date = '${d.day} ${months[d.month - 1]} ${d.year}';
+    final newId = nw('newAtmId');
+    final newLoc = nw('newLocation');
 
     pw.Widget cell(String s, {bool head = false}) => pw.Padding(
-        padding: const pw.EdgeInsets.all(5),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 3),
         child: pw.Text(s,
             style: pw.TextStyle(
                 fontSize: 10, fontWeight: head ? pw.FontWeight.bold : null)));
+    pw.TextStyle st(double size, {bool b = false}) => pw.TextStyle(
+        fontSize: size,
+        fontWeight: b ? pw.FontWeight.bold : null,
+        lineSpacing: 3);
+
     // ແຖວຫຼັກສະແດງສະເໝີ, ຊ່ອງອື່ນສະແດງສະເພາະທີ່ປ່ຽນ
     final rows = <(String, String, String)>[
-      ('ເລກຕູ້ (ATM ID)', widget.atmId, nw('newAtmId')),
+      ('ເລກຕູ້ (ATM ID)', widget.atmId, newId),
       for (final f in _fields)
         if (f.atm != null && (!f.extra || old(f.atm!) != nw(f.key)))
-          (f.label, old(f.atm!), nw(f.key)),
+          (
+            f.label.replaceAll('ໃໝ່', '').trim(),
+            f.atm == 'atmBranchId' ? branchDisp(old(f.atm!)) : old(f.atm!),
+            f.atm == 'atmBranchId' ? branchDisp(nw(f.key)) : nw(f.key),
+          ),
     ];
 
+    // ບັນຊີ Core Banking ຂອງຕູ້ໃໝ່
+    final accs = <(String, String)>[
+      ('ບຊ ເງິນສົດໃນຕູ້', nw('accCash')),
+      ('ບຊ ລ່ອງໜ້າ', nw('accFront')),
+      ('ບຊ ເງິນເຫຼືອຕູ້', nw('accRemain')),
+      ('ບຊ ເງິນຂາດຕູ້', nw('accShort')),
+    ].where((a) => a.$2.isNotEmpty).toList();
+    final cassette = nw('cash')
+        .split(RegExp(r'\s*-\s*'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final withAcc = accs.isNotEmpty;
+
+    // ຫົວ/ທ້າຍກະດາດ ທະນາຄານ ແບບດຽວກັບໃບເບີກອາໄຫຼ່
+    LdbLetterhead? lh;
+    try {
+      lh = await loadLetterhead();
+    } catch (e) {
+      _msg('ໂຫຼດຫົວກະດາດບໍ່ໄດ້: $e');
+    }
+    final l = lh;
+    final pageW = PdfPageFormat.a4.width;
+    final topM = l == null ? 40.0 : pageW * l.headerRatio + 12;
+    final bottomM = l == null ? 40.0 : pageW * l.footerRatio + 12;
+    // ໜ້າດຽວ: ຖ້າເນື້ອຫາຍາວເກີນ ຫຍໍ້ລົງອັດຕະໂນມັດ
     doc.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.fromLTRB(46, 40, 46, 40),
-      build: (_) =>
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Center(
-            child: pw.Text('ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ',
-                style: pw.TextStyle(
-                    fontSize: 14, fontWeight: pw.FontWeight.bold))),
-        pw.Center(
-            child: pw.Text('ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນະຖາວອນ',
-                style: pw.TextStyle(
-                    fontSize: 12, fontWeight: pw.FontWeight.bold))),
-        pw.SizedBox(height: 16),
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
-                style:
-                    pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-            pw.Text('ສາຂາ: $branch', style: const pw.TextStyle(fontSize: 11)),
-          ]),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Text('ເລກທີ: ........................./ ......',
-                style: const pw.TextStyle(fontSize: 11)),
-            pw.Text('ວັນທີ: $date', style: const pw.TextStyle(fontSize: 11)),
-          ]),
-        ]),
-        pw.SizedBox(height: 18),
-        pw.Center(
-            child: pw.Text('ໜັງສືສະເໜີ',
-                style: pw.TextStyle(
-                    fontSize: 18, fontWeight: pw.FontWeight.bold))),
-        pw.SizedBox(height: 14),
-        pw.Text(
-            'ຮຽນ: ຄະນະຝ່າຍເຕັກໂນໂລຊີ ຂໍ້ມູນຂ່າວສານ ທີ່ເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ',
-            style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-        pw.Text('ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM',
-            style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 10),
-        pw.Text(
-            'ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ ສາຂາ $branch ຂໍຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອ ຂໍຍ້າຍຕູ້ ATM '
-            'ຈາກ ${old('atmLocation')} ໄປຕັ້ງຢູ່ ${nw('newLocation')} ເຊິ່ງມີລາຍລະອຽດດັ່ງລຸ່ມນີ້:',
-            style: const pw.TextStyle(fontSize: 12, lineSpacing: 3)),
-        if (nw('reason').isNotEmpty)
-          pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 4),
-              child: pw.Text('ເຫດຜົນ: ${nw('reason')}',
-                  style: const pw.TextStyle(fontSize: 12))),
-        pw.SizedBox(height: 10),
-        pw.Table(
-          border: pw.TableBorder.all(width: 0.7),
-          columnWidths: {
-            0: const pw.FixedColumnWidth(34),
-            1: const pw.FlexColumnWidth(2.2),
-            2: const pw.FlexColumnWidth(3),
-            3: const pw.FlexColumnWidth(3),
-          },
-          children: [
-            pw.TableRow(children: [
-              cell('ລຳດັບ', head: true),
-              cell('ລາຍການ', head: true),
-              cell('ຂໍ້ມູນເກົ່າ', head: true),
-              cell('ຂໍ້ມູນໃໝ່', head: true),
-            ]),
-            for (var i = 0; i < rows.length; i++)
-              pw.TableRow(children: [
-                cell('${i + 1}'),
-                cell(rows[i].$1),
-                cell(rows[i].$2),
-                cell(rows[i].$3),
-              ]),
-          ],
-        ),
-        pw.SizedBox(height: 12),
-        pw.Text(
-            'ດັ່ງນັ້ນ, ຈຶ່ງຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອຄົ້ນຄວ້າ ແລະ ພິຈາລະນາຕາມຄວາມເໝາະສົມດ້ວຍ.',
-            style: const pw.TextStyle(fontSize: 12)),
-        pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text('ຮຽນມາດ້ວຍຄວາມເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ.',
-                style: const pw.TextStyle(fontSize: 12))),
-        pw.SizedBox(height: 24),
-        pw.Align(
-          alignment: pw.Alignment.centerRight,
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.fromLTRB(46, topM, 46, bottomM),
+        buildBackground: l == null ? null : (_) => ldbPdfBackground(l),
+      ),
+      build: (_) => pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.topCenter,
           child: pw.SizedBox(
-            width: 230,
-            child: pw.Column(children: [
-              pw.Text('ຫົວໜ້າ ສາຂາ $branch',
-                  style: pw.TextStyle(
-                      fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
-                  style: pw.TextStyle(
-                      fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 80),
-              pw.Text('(.........................................)',
-                  style: const pw.TextStyle(fontSize: 12)),
-            ]),
-          ),
-        ),
-      ]),
+              width: pageW - 92,
+              child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(height: 4),
+                    pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
+                                    style: st(11, b: true)),
+                                pw.Text(branchT, style: st(11)),
+                              ]),
+                          pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.end,
+                              children: [
+                                pw.Text(
+                                    'ເລກທີ: ........................./ ......',
+                                    style: st(11)),
+                                pw.Text('ວັນທີ: $date', style: st(11)),
+                              ]),
+                        ]),
+                    pw.SizedBox(height: 18),
+                    pw.Center(
+                        child: pw.Text('ໜັງສືສະເໜີ', style: st(18, b: true))),
+                    pw.SizedBox(height: 14),
+                    pw.Text(
+                        'ຮຽນ: ທ່ານ ຫົວໜ້າ ຝ່າຍເຕັກໂນໂລຊີ ແລະ ຂໍ້ມູນຂ່າວສານ ທີ່ເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ',
+                        style: st(12, b: true)),
+                    pw.Text(
+                        withAcc
+                            ? 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM ແລະ ແມັບບັນຊີຕູ້ ATM ເຂົ້າໃນລະບົບ Core Banking'
+                            : 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM',
+                        style: st(12, b: true)),
+                    pw.SizedBox(height: 10),
+                    pw.Text(
+                        'ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ $branchT ຂໍຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອ ຂໍຍ້າຍຕູ້ ATM ເລກທີ ${widget.atmId} '
+                        'ຈາກ ${old('atmLocation')} ໄປຕັ້ງຢູ່ $newLoc ເປັນເລກຕູ້ໃໝ່ $newId'
+                        '${withAcc ? ' ແລະ Mapping ບັນຊີຕູ້ ATM ເຂົ້າລະບົບ Core Banking' : ''} ເຊິ່ງມີລາຍລະອຽດດັ່ງລຸ່ມນີ້:',
+                        style: st(12)),
+                    if (nw('reason').isNotEmpty)
+                      pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 4),
+                          child: pw.Text('ເຫດຜົນ: ${nw('reason')}',
+                              style: st(12))),
+                    pw.SizedBox(height: 10),
+                    pw.Text('1. ຂໍ້ມູນຕູ້ ATM ທີ່ຍ້າຍ', style: st(12, b: true)),
+                    pw.SizedBox(height: 4),
+                    pw.Table(
+                      border: pw.TableBorder.all(width: 0.7),
+                      columnWidths: {
+                        0: const pw.FixedColumnWidth(34),
+                        1: const pw.FlexColumnWidth(2.2),
+                        2: const pw.FlexColumnWidth(3),
+                        3: const pw.FlexColumnWidth(3),
+                      },
+                      children: [
+                        pw.TableRow(children: [
+                          cell('ລຳດັບ', head: true),
+                          cell('ລາຍການ', head: true),
+                          cell('ຂໍ້ມູນເກົ່າ', head: true),
+                          cell('ຂໍ້ມູນໃໝ່', head: true),
+                        ]),
+                        for (var i = 0; i < rows.length; i++)
+                          pw.TableRow(children: [
+                            cell('${i + 1}'),
+                            cell(rows[i].$1),
+                            cell(rows[i].$2),
+                            cell(rows[i].$3),
+                          ]),
+                      ],
+                    ),
+                    if (withAcc) ...[
+                      pw.SizedBox(height: 14),
+                      pw.Text(
+                          '2. ບັນຊີ Core Banking ຂອງຕູ້ ATM ເລກທີ $newId  ($newLoc)',
+                          style: st(12, b: true)),
+                      pw.SizedBox(height: 4),
+                      pw.Table(
+                        border: pw.TableBorder.all(width: 0.7),
+                        columnWidths: {
+                          0: const pw.FixedColumnWidth(34),
+                          1: const pw.FlexColumnWidth(3),
+                          2: const pw.FlexColumnWidth(4),
+                        },
+                        children: [
+                          pw.TableRow(children: [
+                            cell('ລຳດັບ', head: true),
+                            cell('ເລກບັນຊີ', head: true),
+                            cell('ຊື່ບັນຊີ', head: true),
+                          ]),
+                          for (var i = 0; i < accs.length; i++)
+                            pw.TableRow(children: [
+                              cell('${i + 1}'),
+                              cell(accs[i].$2),
+                              cell('${accs[i].$1} $newLoc'),
+                            ]),
+                        ],
+                      ),
+                      pw.SizedBox(height: 6),
+                      pw.Text(
+                          'ໝາຍເຫດ: ຂໍ້ມູນທາງດ້ານເຕັກນິກ  ATM IP: ${nw('newIp')}',
+                          style: st(11)),
+                      if (cassette.isNotEmpty)
+                        pw.Text(
+                            'Cassette: ${[
+                              for (var i = 0; i < cassette.length; i++)
+                                '${i + 1}: ${cassette[i]}'
+                            ].join('   ')}',
+                            style: st(11)),
+                    ],
+                    pw.SizedBox(height: 12),
+                    pw.Text(
+                        'ດັ່ງນັ້ນ, ຈຶ່ງຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອຄົ້ນຄວ້າ ແລະ ພິຈາລະນາຕາມຄວາມເໝາະສົມດ້ວຍ.',
+                        style: st(12)),
+                    pw.Align(
+                        alignment: pw.Alignment.centerRight,
+                        child: pw.Text('ຮຽນມາດ້ວຍຄວາມເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ.',
+                            style: st(12))),
+                    pw.SizedBox(height: 14),
+                    pw.Align(
+                      alignment: pw.Alignment.centerRight,
+                      child: pw.SizedBox(
+                        width: 230,
+                        child: pw.Column(children: [
+                          pw.Text('ຫົວໜ້າ $branchT', style: st(12, b: true)),
+                          pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
+                              style: st(12, b: true)),
+                          pw.SizedBox(height: 56),
+                          pw.Text('(.........................................)',
+                              style: st(12)),
+                        ]),
+                      ),
+                    ),
+                  ]))),
     ));
     await Printing.layoutPdf(
-        name: 'ATM-move-${widget.atmId}-${nw('newAtmId')}.pdf',
+        name: 'ATM-move-${widget.atmId}-$newId.pdf',
         onLayout: (_) async => doc.save());
   }
 

@@ -60,6 +60,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
     Map<String, dynamic> row(Map r, String st) => {
           ...Map<String, dynamic>.from(r),
           'status': st,
+          'stockBranchId': d['stockBranchId'],
           'typeImage': info['${r['barcode']}']?['typeImage'],
           'typeName': info['${r['barcode']}']?['typeName'],
           'model': info['${r['barcode']}']?['model'],
@@ -79,14 +80,7 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
       });
 
   Future<void> _done(Map t) async {
-    var parts = <Map<String, dynamic>>[];
-    if (t['atmId'] != null) {
-      final picked = await Navigator.push<List<Map<String, dynamic>>>(context,
-          MaterialPageRoute(builder: (_) => _PartsPage(t)));
-      if (picked == null || mounted == false) return;
-      parts = picked;
-    }
-    if (await openDoneHq(context, t, parts) && mounted) _reload();
+    if (await openDoneHq(context, t) && mounted) _reload();
   }
 
   Widget _stateBar(List<Map<String, dynamic>> rows) => Row(children: [
@@ -289,88 +283,3 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
   }
 }
 
-/// pick spare parts from Head Office stock
-class _PartsPage extends StatefulWidget {
-  final Map ticket;
-  const _PartsPage(this.ticket);
-  @override
-  State<_PartsPage> createState() => _PartsPageState();
-}
-
-class _PartsPageState extends State<_PartsPage> {
-  late final Future<List> _f = _load();
-  final _qty = <int, int>{};
-
-  Future<List> _load() async {
-    final branches = await Api.get('/repair/branches') as List;
-    final hq = branches.firstWhere((b) => '${b['isHq']}' == '1');
-    final q = Uri(queryParameters: {
-      'barcode': '${widget.ticket['barcode']}',
-      'atmId': '${widget.ticket['atmId']}',
-      'branchId': '${hq['id']}',
-    }).query;
-    final r = await Api.get('/repair/parts?$q');
-    return (r['parts'] as List?) ?? [];
-  }
-
-  void _set(int id, int v) => setState(() {
-        if (v <= 0) {
-          _qty.remove(id);
-        } else {
-          _qty[id] = v;
-        }
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('ເລືອກອາໄຫຼ່ທີ່ໃຊ້')),
-      body: FutureBuilder<List>(
-        future: _f,
-        builder: (context, s) {
-          if (s.hasError) return Center(child: Text('${s.error}'));
-          if (s.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return ListView(
-            children: [
-              for (final p in s.data ?? [])
-                ListTile(
-                  title: Text('${p['name']}'),
-                  subtitle: Text('ສະຕັອກ ${p['stock']}'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                          icon: const Icon(Icons.remove),
-                          onPressed: () => _set(
-                              p['id'] as int, (_qty[p['id']] ?? 0) - 1)),
-                      Text('${_qty[p['id']] ?? 0}'),
-                      IconButton(
-                          icon: const Icon(Icons.add),
-                          onPressed: (_qty[p['id']] ?? 0) < (p['stock'] as num)
-                              ? () => _set(
-                                  p['id'] as int, (_qty[p['id']] ?? 0) + 1)
-                              : null),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: FilledButton(
-            onPressed: () => Navigator.pop(context, [
-              for (final e in _qty.entries)
-                {'productId': e.key, 'qty': e.value}
-            ]),
-            child: Text('ຕໍ່ໄປ (${_qty.length})'),
-          ),
-        ),
-      ),
-    );
-  }
-}
