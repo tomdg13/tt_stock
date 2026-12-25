@@ -112,7 +112,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
   bool _busy = false;
 
   String get _status => _move == null ? 'NEW' : pick(_move!, ['status']);
-  bool get _editable => ['NEW', 'DRAFT', 'REJECTED'].contains(_status);
+  bool get _editable =>
+      ['NEW', 'DRAFT', 'REJECTED'].contains(_status) && Api.can('ATM_MOVE');
   String get _id => _move == null ? '' : pick(_move!, ['id']);
   String get _signed =>
       _move == null ? '' : _clean(pick(_move!, ['signedFile']));
@@ -970,8 +971,10 @@ class _AtmMovePageState extends State<AtmMovePage> {
       items.addAll([
         item(Icons.print, 'ພິມເອກະສານ', _print),
         item(Icons.visibility, 'ເບິ່ງໃບເຊັນ', _openSigned),
-        item(Icons.close, 'ປະຕິເສດ', _reject),
-        item(Icons.check_circle, 'ອະນຸມັດ', _approve, primary: true),
+        if (Api.can('ATM_MOVE_APPROVE')) ...[
+          item(Icons.close, 'ປະຕິເສດ', _reject),
+          item(Icons.check_circle, 'ອະນຸມັດ', _approve, primary: true),
+        ],
       ]);
     } else if (_status == 'APPROVED' || _status == 'CANCELLED') {
       items.addAll([

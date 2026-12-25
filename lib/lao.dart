@@ -84,7 +84,7 @@ const menuGroups = <MenuGroup>[
   MenuGroup('ຕູ້ ATM (ATM)', [
     MenuItemDef('atms', 'ຕູ້ ATM', Icons.atm, ['MENU_ATMS']),
     MenuItemDef('atmmoves', 'ຄຳຂໍຍ້າຍຕູ້', Icons.drive_file_move_outlined,
-        ['MENU_ATMS']),
+        ['ATM_MOVE', 'ATM_MOVE_APPROVE']),
     MenuItemDef(
         'terms', 'Terminal', Icons.memory, ['MENU_TERMS']),
     MenuItemDef('actrep', 'Activity Report', Icons.fact_check_outlined,
@@ -129,6 +129,8 @@ const permLabels = {
   'SERIAL_MANAGE': 'ຈັດການ Serial',
   'ROLE_MANAGE': 'ຈັດການບົດບາດ/ຟັງຊັນ',
   'ATM_MANAGE': 'ຈັດການຕູ້ ATM / Terminal',
+  'ATM_MOVE': 'ຍ້າຍຕູ້ ATM (ສ້າງ / ແກ້ໄຂ / ຍົກເລີກຄຳຂໍ)',
+  'ATM_MOVE_APPROVE': 'ຍ້າຍຕູ້ ATM (ອະນຸມັດ / ປະຕິເສດ - HQ)',
   'WD_S2': 'ໃບເບີກ ຂັ້ນ 2: ສ້າງ / ອັບເອກະສານທີ່ເຊັນ',
   'WD_S3': 'ໃບເບີກ ຂັ້ນ 3: ອະນຸມັດ / ບໍ່ອະນຸມັດ',
   'WD_S4': 'ໃບເບີກ ຂັ້ນ 4: ຮັບເຄື່ອງ',
@@ -194,6 +196,8 @@ const permPages = <PermPage>[
       view: ['PO_MANAGE'], edit: ['PO_MANAGE'], del: ['PO_MANAGE']),
   PermPage('ຕູ້ ATM / Terminal / ສ້ອມ',
       view: ['ATM_MANAGE'], edit: ['ATM_MANAGE'], del: ['ATM_MANAGE']),
+  PermPage('ຍ້າຍຕູ້ ATM (ສ້າງ / ແກ້ໄຂ / ຍົກເລີກຄຳຂໍ)', edit: ['ATM_MOVE']),
+  PermPage('ຍ້າຍຕູ້ ATM (ອະນຸມັດ / ປະຕິເສດ - HQ)', edit: ['ATM_MOVE_APPROVE']),
   PermPage('ສາຂາ',
       view: ['BRANCH_MANAGE'], edit: ['BRANCH_MANAGE'], del: ['BRANCH_MANAGE']),
   PermPage('ຜູ້ໃຊ້',
