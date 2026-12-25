@@ -737,12 +737,17 @@ class _PickReadyTerminalPageState extends State<PickReadyTerminalPage> {
     'model'
   ]);
   List<Map<String, dynamic>> _models = [];
+  List<Map<String, dynamic>> _branches = [];
+  Map<String, String> _where = {};
+  String _branch = '';
+  String _placeError = '';
   final _sel = <String>{}; // normalised names of ticked models
 
   @override
   void initState() {
     super.initState();
     _loadModels();
+    _loadPlaces();
   }
 
   Future<void> _loadModels() async {
@@ -771,11 +776,36 @@ class _PickReadyTerminalPageState extends State<PickReadyTerminalPage> {
     } catch (_) {}
   }
 
+  Future<void> _loadPlaces() async {
+    try {
+      final branches = await loadBranches();
+      final d = Map<String, dynamic>.from(await Api.get(
+          '/stock/terminal-branches?atmId=${Uri.encodeQueryComponent(pick(widget.atm, [
+            'atmId'
+          ]))}'));
+      if (!mounted) return;
+      setState(() {
+        _branches = branches;
+        _where = {
+          for (final r in asList(d['rows']))
+            pick(r, ['barcode']): pick(r, ['branchId'])
+        };
+        final mine = '${d['atmBranchId'] ?? ''}';
+        if (branches.any((b) => pick(b, ['id']) == mine)) _branch = mine;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _placeError = '$e');
+    }
+  }
+
   bool _ok(Map<String, dynamic> m) {
     if (pick(m, ['state', 'status']).toLowerCase() != kReady.toLowerCase()) {
       return false;
     }
     if (pick(m, ['barcode']) == widget.exclude) return false;
+    if (_branch.isNotEmpty && _where[pick(m, ['barcode'])] != _branch) {
+      return false;
+    }
     if (_sel.isEmpty) return true;
     final t = _n([
       pick(m, ['modelName', 'model']),
@@ -792,6 +822,25 @@ class _PickReadyTerminalPageState extends State<PickReadyTerminalPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('ເລືອກ Terminal ໃໝ່ (Ready)')),
       body: Column(children: [
+        if (_placeError.isNotEmpty) Text('ໂຫຼດສາຂາບໍ່ໄດ້: $_placeError'),
+        if (_branches.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(_branch),
+              initialValue: _branch,
+              isExpanded: true,
+              decoration:
+                  const InputDecoration(labelText: 'ສາຂາ', isDense: true),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('ທຸກສາຂາ')),
+                for (final b in _branches)
+                  DropdownMenuItem(
+                      value: pick(b, ['id']), child: Text(pick(b, ['name']))),
+              ],
+              onChanged: (v) => setState(() => _branch = v ?? ''),
+            ),
+          ),
         if (_models.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
