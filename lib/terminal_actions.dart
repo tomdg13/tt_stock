@@ -363,8 +363,8 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
         return;
       }
       if (!mounted) return;
-      final oldSt = await askOldStatus(
-          context, 'ຕູ້ $atm\n\n$nb  →  $kInUse', old);
+      final oldSt =
+          await askOldStatus(context, 'ຕູ້ $atm\n\n$nb  →  $kInUse', old);
       if (oldSt == null || mounted == false) return;
 
       await Api.post('/activities', activityBody(old, oldSt));
@@ -520,7 +520,8 @@ class _TerminalInfoPageState extends State<TerminalInfoPage> {
           old = chosen;
         }
         final oldBc = old;
-        final oldSt = await askOldStatus(context,
+        final oldSt = await askOldStatus(
+            context,
             'ຕູ້ $atm ມີ $oldBc ຢູ່ແລ້ວ\n\n$bc  →  $kInUse\n\nຂໍ້ມູນນີ້ປ່ຽນສະຖານະຈິງຂອງຕູ້ ATM',
             oldBc);
         if (oldSt == null || mounted == false) return;
@@ -1275,6 +1276,7 @@ class _PickProductPageState extends State<PickProductPage> {
   late Future<dynamic> _f = _load();
 
   final Map<String, num> _branchStock = {};
+  String _part = '';
   bool get _hasBranch => widget.branchId != null;
 
   Future<dynamic> _load() async {
@@ -1367,6 +1369,10 @@ class _PickProductPageState extends State<PickProductPage> {
   }
 
   bool _ok(Map<String, dynamic> m) {
+    if (_part.isNotEmpty &&
+        (pick(m, ['partType']) == 'PARTIAL') != (_part == 'PARTIAL')) {
+      return false;
+    }
     if (_level >= 1 && _type.isNotEmpty) {
       final t = _n(pick(m, ['typeName']));
       if (t.isEmpty || !(t.contains(_type) || _type.contains(t))) return false;
@@ -1595,6 +1601,18 @@ class _PickProductPageState extends State<PickProductPage> {
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
           child: Row(children: [
             _chip(0, 'ທັງໝົດ'),
+            for (final e in const {
+              'FULL': 'ອາໄຫຼ່ເຕັມ',
+              'PARTIAL': 'ອາໄຫຼ່ຍ່ອຍ'
+            }.entries)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(e.value),
+                  selected: _part == e.key,
+                  onSelected: (v) => setState(() => _part = v ? e.key : ''),
+                ),
+              ),
             if (widget.terminalType.isNotEmpty) _chip(1, widget.terminalType),
             if (_brandLabel.isNotEmpty) _chip(2, '› $_brandLabel'),
             if (_modelLabel.isNotEmpty) _chip(3, '› $_modelLabel'),
@@ -1772,8 +1790,7 @@ Future<String?> askOldStatus(BuildContext context, String message, String old) {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text('ຍົກເລີກ')),
+              onPressed: () => Navigator.pop(c), child: const Text('ຍົກເລີກ')),
           FilledButton(
               onPressed: () => Navigator.pop(c, sel),
               child: const Text('ຢືນຢັນ')),
