@@ -10,6 +10,28 @@ double _num(dynamic v) => double.tryParse('${v ?? ''}') ?? 0;
 String _fmt(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
+/// List or table view, kept while the app is running.
+bool _asTable = false;
+
+Widget _viewToggle(VoidCallback onTap) => IconButton(
+      tooltip: _asTable ? 'ລາຍການ' : 'ຕາຕະລາງ',
+      icon: Icon(_asTable ? Icons.view_list : Icons.table_chart_outlined),
+      onPressed: onTap,
+    );
+
+Widget _table(List<DataColumn> columns, List<DataRow> rows) => LayoutBuilder(
+      builder: (c, box) => SingleChildScrollView(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: DataTable(
+                showCheckboxColumn: false, columns: columns, rows: rows),
+          ),
+        ),
+      ),
+    );
+
 class _Item {
   _Item(this.row);
   final Map<String, dynamic> row;
@@ -79,10 +101,19 @@ class _BranchStockPageState extends State<BranchStockPage> {
         _f = Api.get('/stock/overview');
       });
 
+  Future<void> _open(_Branch b) async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => _BranchItemsPage(branch: b, images: _img)));
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('ສະຕັອກສາຂາ'), actions: [
+        _viewToggle(() => setState(() => _asTable = !_asTable)),
         IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
       ]),
       body: FutureBuilder(
@@ -104,6 +135,27 @@ class _BranchStockPageState extends State<BranchStockPage> {
           if (branches.isEmpty) {
             return const Center(child: Text('ບໍ່ມີຂໍ້ມູນສະຕັອກ'));
           }
+          if (_asTable) {
+            return Column(children: [
+              if (rows.length >= 5000)
+                Text('ຂໍ້ມູນເກີນ 5000 ແຖວ ຕົວເລກອາດບໍ່ຄົບ',
+                    style: TextStyle(color: pal(context).bad)),
+              Expanded(
+                child: _table(const [
+                  DataColumn(label: Text('ສາຂາ')),
+                  DataColumn(label: Text('ລາຍການ'), numeric: true),
+                  DataColumn(label: Text('ຈຳນວນ'), numeric: true),
+                ], [
+                  for (final b in branches)
+                    DataRow(onSelectChanged: (_) => _open(b), cells: [
+                      DataCell(Text(b.name)),
+                      DataCell(Text('${b.items.length}')),
+                      DataCell(Text(_fmt(b.total))),
+                    ]),
+                ]),
+              ),
+            ]);
+          }
           return ListView(padding: const EdgeInsets.all(12), children: [
             if (rows.length >= 5000)
               Padding(
@@ -120,11 +172,7 @@ class _BranchStockPageState extends State<BranchStockPage> {
                   trailing: Text(_fmt(b.total),
                       style: const TextStyle(
                           fontSize: 18, fontWeight: FontWeight.bold)),
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) =>
-                              _BranchItemsPage(branch: b, images: _img))),
+                  onTap: () => _open(b),
                 ),
               ),
           ]);
@@ -146,8 +194,8 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   String _q = '';
 
   Widget _thumb(String id) {
-    const ph = SizedBox(
-        width: 44, height: 44, child: Icon(Icons.image_outlined));
+    const ph =
+        SizedBox(width: 44, height: 44, child: Icon(Icons.image_outlined));
     final url = productImageUrl(widget.images[id] ?? '');
     if (url.isEmpty) return ph;
     return ClipRRect(
@@ -172,7 +220,9 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return Scaffold(
-      appBar: AppBar(title: Text(widget.branch.name)),
+      appBar: AppBar(title: Text(widget.branch.name), actions: [
+        _viewToggle(() => setState(() => _asTable = !_asTable)),
+      ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(12),
@@ -184,26 +234,50 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           ),
         ),
         Expanded(
-          child: ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) => Divider(height: 1, color: p.bd),
-            itemBuilder: (c, n) {
-              final i = items[n];
-              return ListTile(
-                leading: _thumb(i.id),
-                title: Text(i.name),
-                subtitle: Text([
-                  i.models.join(', '),
-                  if (i.bin.isNotEmpty) 'ບ່ອນເກັບ ${i.bin}',
-                ].where((t) => t.isNotEmpty).join(' • ')),
-                trailing: Text('${_fmt(i.qty)} ${i.unit}',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: i.low ? p.bad : null)),
-              );
-            },
-          ),
+          child: _asTable
+              ? _table(const [
+                  DataColumn(label: Text('#'), numeric: true),
+                  DataColumn(label: Text('ຮູບ')),
+                  DataColumn(label: Text('ຊື່ອາໄຫຼ່')),
+                  DataColumn(label: Text('ຮຸ່ນ')),
+                  DataColumn(label: Text('ບ່ອນເກັບ')),
+                  DataColumn(label: Text('ຈຳນວນ'), numeric: true),
+                  DataColumn(label: Text('ຫົວໜ່ວຍ')),
+                ], [
+                  for (var n = 0; n < items.length; n++)
+                    DataRow(cells: [
+                      DataCell(Text('${n + 1}')),
+                      DataCell(_thumb(items[n].id)),
+                      DataCell(Text(items[n].name)),
+                      DataCell(Text(items[n].models.join(', '))),
+                      DataCell(Text(items[n].bin)),
+                      DataCell(Text(_fmt(items[n].qty),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: items[n].low ? p.bad : null))),
+                      DataCell(Text(items[n].unit)),
+                    ]),
+                ])
+              : ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: p.bd),
+                  itemBuilder: (c, n) {
+                    final i = items[n];
+                    return ListTile(
+                      leading: _thumb(i.id),
+                      title: Text(i.name),
+                      subtitle: Text([
+                        i.models.join(', '),
+                        if (i.bin.isNotEmpty) 'ບ່ອນເກັບ ${i.bin}',
+                      ].where((t) => t.isNotEmpty).join(' • ')),
+                      trailing: Text('${_fmt(i.qty)} ${i.unit}',
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: i.low ? p.bad : null)),
+                    );
+                  },
+                ),
         ),
       ]),
     );
