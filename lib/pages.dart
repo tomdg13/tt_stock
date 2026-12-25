@@ -12,6 +12,7 @@ import 'image_search.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'stock_drill.dart';
+import 'serial_picker.dart';
 import 'purchase_orders.dart';
 import 'screens.dart' show BarcodeScanPage;
 import 'lao.dart';
@@ -1236,6 +1237,8 @@ class _TransferScreenState extends State<TransferScreen> {
     });
     try {
       // NOTE: body field names are inferred; check against POST /stock/transfers.
+      final serials = await pickSerials(context, _lines, _from);
+      if (serials == null) return;
       final bal =
           asList(await Api.get('/stock/balances?branchId=$_from&limit=2000'));
       final have = <String, num>{
@@ -1255,7 +1258,13 @@ class _TransferScreenState extends State<TransferScreen> {
         'fromBranchId': _from,
         'toBranchId': _to,
         'items': [
-          for (final l in _lines) {'productId': l.product['id'], 'qty': l.qty}
+          for (final l in _lines)
+            {
+              'productId': l.product['id'],
+              'qty': l.qty,
+              if (serials.containsKey('${l.product['id']}'))
+                'barcodes': serials['${l.product['id']}'],
+            }
         ],
       });
       if (!mounted) return;
@@ -1587,12 +1596,16 @@ class _TrfAddPageState extends State<_TrfAddPage> {
       _error = null;
     });
     try {
+      final serials = await pickSerials(context, _lines, widget.fromBranchId);
+      if (serials == null) return;
       await Api.post('/stock/transfers/${widget.trfId}/items', {
         'items': [
           for (final l in _lines)
             {
               'productId': l.product['id'],
               'qty': l.qty,
+              if (serials.containsKey('${l.product['id']}'))
+                'barcodes': serials['${l.product['id']}'],
               if (l.cost > 0) 'unitCost': l.cost
             }
         ]
