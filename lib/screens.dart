@@ -13,6 +13,7 @@ import 'image_search.dart';
 import 'receive_home.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'stock_drill.dart';
+import 'branch_stock.dart';
 import 'budget_list_page.dart';
 import 'package:flutter/material.dart';
 import 'withdraw_bill_list.dart';
@@ -1510,6 +1511,13 @@ class DashMenuScreen extends StatelessWidget {
             Colors.green,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const BudgetListPage()))),
+      if (Api.can('STOCK_VIEW'))
+        _DashMenuItem(
+            Icons.store_outlined,
+            'ສະຕັອກສາຂາ',
+            Colors.lightGreen,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const BranchStockPage()))),
       if (Api.can('TRANSFER_SEND') || Api.can('TRANSFER_RECEIVE'))
         _DashMenuItem(
             Icons.swap_horiz,
