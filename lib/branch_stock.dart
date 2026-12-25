@@ -216,43 +216,71 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     'RECEIVED': 'ກຳລັງແປງ',
   };
 
-  /// Units in repair that came from this branch and have the part's type.
-  Future<(String, List<Map<String, dynamic>>)> _repairUnits(_Item item) async {
+  static const _sentStates = {
+    'SENT': 'ລະຫວ່າງທາງ',
+    'RECEIVED': 'ສາຂາຮັບແລ້ວ',
+  };
+
+  /// Units of the part's type: sent from HQ to this branch, and in repair.
+  Future<(String, List<Map<String, dynamic>>, List<Map<String, dynamic>>)>
+      _units(_Item item) async {
     final balances = asList(await Api.get(
         '/stock/balances?branchId=${widget.branch.id}&limit=2000'));
     var type = '';
     for (final r in balances) {
       if (pick(r, ['productId']) == item.id) type = pick(r, ['typeName']);
     }
-    if (type.isEmpty) return (type, <Map<String, dynamic>>[]);
-
     final info = <String, Map<String, dynamic>>{};
     for (final t in asList(await Api.get('/terminals?limit=5000'))) {
       info[pick(t, ['barcode'])] = t;
     }
-    final d = Map<String, dynamic>.from(await Api.get('/repair/hq-fix'));
-    final rows = [
-      for (final r in asList(d['pending'])) {...r, 'status': 'PENDING'},
-      ...asList(d['tickets']),
+    bool match(Map<String, dynamic> r) =>
+        type.isNotEmpty &&
+        pick(r, ['branchId']) == widget.branch.id &&
+        pick(info[pick(r, ['barcode'])] ?? {}, ['typeName']) == type;
+    Map<String, dynamic> withModel(Map<String, dynamic> r) => {
+          ...r,
+          'model': info[pick(r, ['barcode'])]?['model']
+        };
+
+    final dispatch =
+        Map<String, dynamic>.from(await Api.get('/repair/dispatch'));
+    final sent = [
+      for (final r in asList(dispatch['rows']))
+        if (match(r) && _sentStates.containsKey(pick(r, ['status'])))
+          withModel(r)
     ];
-    return (
-      type,
-      [
-        for (final r in rows)
-          if (pick(r, ['branchId']) == widget.branch.id &&
-              _repairStates.containsKey(pick(r, ['status'])) &&
-              pick(info[pick(r, ['barcode'])] ?? {}, ['typeName']) == type)
-            {
-              ...r,
-              'model': info[pick(r, ['barcode'])]?['model']
-            }
-      ]
-    );
+    final fix = Map<String, dynamic>.from(await Api.get('/repair/hq-fix'));
+    final repair = [
+      for (final r in [
+        for (final x in asList(fix['pending'])) {...x, 'status': 'PENDING'},
+        ...asList(fix['tickets']),
+      ])
+        if (match(r) && _repairStates.containsKey(pick(r, ['status'])))
+          withModel(r)
+    ];
+    return (type, sent, repair);
   }
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
+      );
+
+  Widget _unitTile(Map<String, dynamic> u, String state) => ListTile(
+        leading: const Icon(Icons.qr_code_2),
+        title: SelectableText(pick(u, ['barcode'])),
+        subtitle: Text([
+          pick(u, ['model']),
+          if (pick(u, ['atmId']).isNotEmpty) 'ATM ${pick(u, ['atmId'])}',
+          pick(u, ['atmLocation']),
+        ].where((v) => v.isNotEmpty).join(' • ')),
+        trailing: Text(state),
+      );
 
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
-    final future = allowed ? _repairUnits(item) : null;
+    final future = allowed ? _units(item) : null;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -268,7 +296,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           const Divider(height: 1),
           Expanded(
             child: future == null
-                ? const Center(child: Text('ບໍ່ມີສິດເບິ່ງຂໍ້ມູນສ້ອມແປງ'))
+                ? const Center(child: Text('ບໍ່ມີສິດເບິ່ງຂໍ້ມູນ Terminal'))
                 : FutureBuilder(
                     future: future,
                     builder: (c, s) {
@@ -279,32 +307,19 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                       if (data == null) {
                         return Center(child: Text('${s.error}'));
                       }
-                      final (type, units) = data;
-                      if (units.isEmpty) {
-                        return const Center(
-                            child: Text('ບໍ່ມີໜ່ວຍທີ່ກຳລັງສ້ອມແປງ'));
-                      }
+                      final (type, sent, repair) = data;
                       return ListView(children: [
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                              'ກຳລັງສ້ອມແປງ / ລໍຖ້າສົ່ງ: $type (${units.length})',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                        for (final u in units)
-                          ListTile(
-                            leading: const Icon(Icons.qr_code_2),
-                            title: SelectableText(pick(u, ['barcode'])),
-                            subtitle: Text([
-                              pick(u, ['model']),
-                              if (pick(u, ['atmId']).isNotEmpty)
-                                'ATM ${pick(u, ['atmId'])}',
-                              pick(u, ['atmLocation']),
-                            ].where((v) => v.isNotEmpty).join(' • ')),
-                            trailing:
-                                Text(_repairStates[pick(u, ['status'])] ?? ''),
-                          ),
+                        _heading('ສົ່ງຈາກ HQ: $type (${sent.length})'),
+                        if (sent.isEmpty)
+                          const ListTile(
+                              title:
+                                  Text('ຍັງບໍ່ໄດ້ບັນທຶກເລກ barcode ທີ່ສົ່ງ')),
+                        for (final u in sent)
+                          _unitTile(u, _sentStates[pick(u, ['status'])] ?? ''),
+                        _heading('ກຳລັງສ້ອມແປງ / ລໍຖ້າສົ່ງ (${repair.length})'),
+                        for (final u in repair)
+                          _unitTile(
+                              u, _repairStates[pick(u, ['status'])] ?? ''),
                       ]);
                     },
                   ),
