@@ -215,6 +215,31 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
     }
   }
 
+  Widget _row(
+      {required Widget check,
+      required String number,
+      required String code,
+      required String serial,
+      required String state,
+      bool header = false}) {
+    final style =
+        TextStyle(fontWeight: header ? FontWeight.w700 : FontWeight.normal);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+          border: Border(
+              bottom: BorderSide(color: Theme.of(context).dividerColor))),
+      child: Row(children: [
+        SizedBox(width: 48, child: check),
+        SizedBox(width: 48, child: Text(number, style: style)),
+        Expanded(flex: 3, child: Text(code, style: style)),
+        Expanded(flex: 3, child: Text(serial, style: style)),
+        Expanded(flex: 2, child: Text(state, style: style)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = _rows;
@@ -249,30 +274,45 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
         Expanded(
           child: all == null
               ? const Center(child: CircularProgressIndicator())
-              : ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (c, n) {
-                    final code = pick(rows[n], ['barcode']);
-                    final on = _picked.contains(code);
-                    return CheckboxListTile(
-                      value: on,
-                      title: Text(code),
-                      subtitle: Text([
-                        pick(rows[n], ['serial']),
-                        pick(rows[n], ['state']),
-                      ].where((v) => v.isNotEmpty).join(' • ')),
-                      onChanged: on == false && _picked.length >= _max
-                          ? null
-                          : (v) => setState(() {
-                                if (v == true) {
-                                  _picked.add(code);
-                                } else {
-                                  _picked.remove(code);
-                                }
-                              }),
-                    );
-                  },
-                ),
+              : Column(children: [
+                  _row(
+                      check: const SizedBox(),
+                      number: '#',
+                      code: 'Barcode',
+                      serial: 'Serial',
+                      state: 'ສະຖານະ',
+                      header: true),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (c, n) {
+                        final code = pick(rows[n], ['barcode']);
+                        final on = _picked.contains(code);
+                        final toggle = on == false && _picked.length >= _max
+                            ? null
+                            : () => setState(() {
+                                  if (on) {
+                                    _picked.remove(code);
+                                  } else {
+                                    _picked.add(code);
+                                  }
+                                });
+                        return InkWell(
+                          onTap: toggle,
+                          child: _row(
+                              check: Checkbox(
+                                  value: on,
+                                  onChanged:
+                                      toggle == null ? null : (_) => toggle()),
+                              number: '${n + 1}',
+                              code: code,
+                              serial: pick(rows[n], ['serial']),
+                              state: pick(rows[n], ['state'])),
+                        );
+                      },
+                    ),
+                  ),
+                ]),
         ),
         SafeArea(
           child: Padding(
