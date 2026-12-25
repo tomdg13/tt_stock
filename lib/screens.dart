@@ -634,16 +634,17 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _toggleBio,
             ),
           ),
-          if (Api.can('MENU_SERVER')) ListTile(
-            dense: true,
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('ຕັ້ງຄ່າ Server'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            },
-          ),
+          if (Api.can('MENU_SERVER'))
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('ຕັ້ງຄ່າ Server'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              },
+            ),
           ListTile(
             dense: true,
             leading: Icon(Icons.logout, color: p.bad),
@@ -1497,7 +1498,12 @@ class DashMenuScreen extends StatelessWidget {
             Colors.deepOrange,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const SearchScreen()))),
-      if (Api.can('RPT_STOCK') || Api.can('RPT_ATM') || Api.can('RPT_TRANSFER') || Api.can('RPT_USAGE') || Api.can('RPT_PRICE') || Api.can('RPT_PO'))
+      if (Api.can('RPT_STOCK') ||
+          Api.can('RPT_ATM') ||
+          Api.can('RPT_TRANSFER') ||
+          Api.can('RPT_USAGE') ||
+          Api.can('RPT_PRICE') ||
+          Api.can('RPT_PO'))
         _DashMenuItem(
             Icons.assessment_outlined,
             'ລາຍງານ',
@@ -1511,7 +1517,8 @@ class DashMenuScreen extends StatelessWidget {
             Colors.green,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const BudgetListPage()))),
-      if (Api.can('STOCK_VIEW'))
+      if (Api.can(
+          'BRANCH_STOCK')) // admin only (Api.can is always true for role admin)
         _DashMenuItem(
             Icons.store_outlined,
             'ສະຕັອກສາຂາ',
@@ -1667,64 +1674,64 @@ class ReportsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         children: [
           if (Api.can('RPT_STOCK'))
-          _card(
-              context,
-              Icons.inventory_2_outlined,
-              Colors.blue,
-              '1 · ລາຍງານສະຕັອກ',
-              'Stock report',
-              ['By brand', 'By product', 'By warehouse'],
-              const StockReport()),
+            _card(
+                context,
+                Icons.inventory_2_outlined,
+                Colors.blue,
+                '1 · ລາຍງານສະຕັອກ',
+                'Stock report',
+                ['By brand', 'By product', 'By warehouse'],
+                const StockReport()),
           const SizedBox(height: 12),
           if (Api.can('RPT_ATM'))
-          _card(
-              context,
-              Icons.build_outlined,
-              Colors.green,
-              '2 · ຕູ້ ATM ທີ່ປ່ຽນອາໄຫຼ່',
-              'ATM spare part change report',
-              ['Date range', 'By ATM', 'By part'],
-              const ReportAtmPartsPage()),
+            _card(
+                context,
+                Icons.build_outlined,
+                Colors.green,
+                '2 · ຕູ້ ATM ທີ່ປ່ຽນອາໄຫຼ່',
+                'ATM spare part change report',
+                ['Date range', 'By ATM', 'By part'],
+                const ReportAtmPartsPage()),
           const SizedBox(height: 12),
           if (Api.can('RPT_TRANSFER'))
-          _card(
-              context,
-              Icons.swap_horiz,
-              Colors.brown,
-              '3 · ລາຍງານໂອນອາໄຫຼ່ລະຫວ່າງສາຂາ',
-              'Spare part transfer report',
-              ['Date range', 'By branch', 'Status'],
-              const TransferReportPage()),
+            _card(
+                context,
+                Icons.swap_horiz,
+                Colors.brown,
+                '3 · ລາຍງານໂອນອາໄຫຼ່ລະຫວ່າງສາຂາ',
+                'Spare part transfer report',
+                ['Date range', 'By branch', 'Status'],
+                const TransferReportPage()),
           const SizedBox(height: 12),
           if (Api.can('RPT_USAGE'))
-          _card(
-              context,
-              Icons.compare_arrows,
-              Colors.deepPurple,
-              '4 · ລາຍງານການນຳໃຊ້ອາໄຫຼ່',
-              'Receive / issue / closing balance',
-              ['Opening', 'Receive', 'Issue', 'Closing'],
-              const UsageReportPage()),
+            _card(
+                context,
+                Icons.compare_arrows,
+                Colors.deepPurple,
+                '4 · ລາຍງານການນຳໃຊ້ອາໄຫຼ່',
+                'Receive / issue / closing balance',
+                ['Opening', 'Receive', 'Issue', 'Closing'],
+                const UsageReportPage()),
           const SizedBox(height: 12),
           if (Api.can('RPT_PRICE'))
-          _card(
-              context,
-              Icons.payments_outlined,
-              Colors.teal,
-              '5 · ລາຍງານລາຄາອາໄຫຼ່',
-              'Spare part price report',
-              ['Branch', 'Date range', 'By part'],
-              const PriceReportPage()),
+            _card(
+                context,
+                Icons.payments_outlined,
+                Colors.teal,
+                '5 · ລາຍງານລາຄາອາໄຫຼ່',
+                'Spare part price report',
+                ['Branch', 'Date range', 'By part'],
+                const PriceReportPage()),
           const SizedBox(height: 12),
           if (Api.can('RPT_PO'))
-          _card(
-              context,
-              Icons.receipt_long_outlined,
-              Colors.indigo,
-              '6 · ລາຍງານອາໄຫຼ່',
-              'Spare part report by PO',
-              ['By PO', 'Brand', 'Terminal'],
-              const PoReportPage()),
+            _card(
+                context,
+                Icons.receipt_long_outlined,
+                Colors.indigo,
+                '6 · ລາຍງານອາໄຫຼ່',
+                'Spare part report by PO',
+                ['By PO', 'Brand', 'Terminal'],
+                const PoReportPage()),
         ],
       ),
     );
