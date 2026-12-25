@@ -45,7 +45,8 @@ class _Item {
 }
 
 class _Branch {
-  _Branch(this.name);
+  _Branch(this.id, this.name);
+  final String id;
   final String name;
   final items = <String, _Item>{};
   double get total => items.values.fold(0.0, (a, i) => a + i.qty);
@@ -58,7 +59,7 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
   for (final r in rows) {
     final bid = pick(r, ['branchId']);
     if (bid.isEmpty || _num(r['qty']) <= 0) continue;
-    final b = map.putIfAbsent(bid, () => _Branch(pick(r, ['branchName'])));
+    final b = map.putIfAbsent(bid, () => _Branch(bid, pick(r, ['branchName'])));
     final item = b.items.putIfAbsent(pick(r, ['productId']), () => _Item(r));
     final model = pick(r, ['modelName']);
     if (model.isNotEmpty) item.models.add(model);
@@ -201,10 +202,115 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.network(url,
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           width: 44,
           height: 44,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => ph),
+    );
+  }
+
+  static const _repairStates = {
+    'PENDING': 'ລໍຖ້າສົ່ງ',
+    'SENT': 'ສົ່ງມາ HQ',
+    'RECEIVED': 'ກຳລັງແປງ',
+  };
+
+  /// Units in repair that came from this branch and have the part's type.
+  Future<(String, List<Map<String, dynamic>>)> _repairUnits(_Item item) async {
+    final balances = asList(await Api.get(
+        '/stock/balances?branchId=${widget.branch.id}&limit=2000'));
+    var type = '';
+    for (final r in balances) {
+      if (pick(r, ['productId']) == item.id) type = pick(r, ['typeName']);
+    }
+    if (type.isEmpty) return (type, <Map<String, dynamic>>[]);
+
+    final info = <String, Map<String, dynamic>>{};
+    for (final t in asList(await Api.get('/terminals?limit=5000'))) {
+      info[pick(t, ['barcode'])] = t;
+    }
+    final d = Map<String, dynamic>.from(await Api.get('/repair/hq-fix'));
+    final rows = [
+      for (final r in asList(d['pending'])) {...r, 'status': 'PENDING'},
+      ...asList(d['tickets']),
+    ];
+    return (
+      type,
+      [
+        for (final r in rows)
+          if (pick(r, ['branchId']) == widget.branch.id &&
+              _repairStates.containsKey(pick(r, ['status'])) &&
+              pick(info[pick(r, ['barcode'])] ?? {}, ['typeName']) == type)
+            {
+              ...r,
+              'model': info[pick(r, ['barcode'])]?['model']
+            }
+      ]
+    );
+  }
+
+  void _showUnits(_Item item) {
+    final allowed = Api.can('ATM_MANAGE');
+    final future = allowed ? _repairUnits(item) : null;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SizedBox(
+        height: MediaQuery.of(c).size.height * 0.7,
+        child: Column(children: [
+          ListTile(
+            leading: _thumb(item.id),
+            title: Text(item.name),
+            subtitle: Text('ໃນສະຕັອກ ${_fmt(item.qty)} ${item.unit}'),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: future == null
+                ? const Center(child: Text('ບໍ່ມີສິດເບິ່ງຂໍ້ມູນສ້ອມແປງ'))
+                : FutureBuilder(
+                    future: future,
+                    builder: (c, s) {
+                      if (s.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final data = s.data;
+                      if (data == null) {
+                        return Center(child: Text('${s.error}'));
+                      }
+                      final (type, units) = data;
+                      if (units.isEmpty) {
+                        return const Center(
+                            child: Text('ບໍ່ມີໜ່ວຍທີ່ກຳລັງສ້ອມແປງ'));
+                      }
+                      return ListView(children: [
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                              'ກຳລັງສ້ອມແປງ / ລໍຖ້າສົ່ງ: $type (${units.length})',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                        for (final u in units)
+                          ListTile(
+                            leading: const Icon(Icons.qr_code_2),
+                            title: SelectableText(pick(u, ['barcode'])),
+                            subtitle: Text([
+                              pick(u, ['model']),
+                              if (pick(u, ['atmId']).isNotEmpty)
+                                'ATM ${pick(u, ['atmId'])}',
+                              pick(u, ['atmLocation']),
+                            ].where((v) => v.isNotEmpty).join(' • ')),
+                            trailing:
+                                Text(_repairStates[pick(u, ['status'])] ?? ''),
+                          ),
+                      ]);
+                    },
+                  ),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -245,18 +351,20 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                   DataColumn(label: Text('ຫົວໜ່ວຍ')),
                 ], [
                   for (var n = 0; n < items.length; n++)
-                    DataRow(cells: [
-                      DataCell(Text('${n + 1}')),
-                      DataCell(_thumb(items[n].id)),
-                      DataCell(Text(items[n].name)),
-                      DataCell(Text(items[n].models.join(', '))),
-                      DataCell(Text(items[n].bin)),
-                      DataCell(Text(_fmt(items[n].qty),
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: items[n].low ? p.bad : null))),
-                      DataCell(Text(items[n].unit)),
-                    ]),
+                    DataRow(
+                        onSelectChanged: (_) => _showUnits(items[n]),
+                        cells: [
+                          DataCell(Text('${n + 1}')),
+                          DataCell(_thumb(items[n].id)),
+                          DataCell(Text(items[n].name)),
+                          DataCell(Text(items[n].models.join(', '))),
+                          DataCell(Text(items[n].bin)),
+                          DataCell(Text(_fmt(items[n].qty),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: items[n].low ? p.bad : null))),
+                          DataCell(Text(items[n].unit)),
+                        ]),
                 ])
               : ListView.separated(
                   itemCount: items.length,
@@ -264,6 +372,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                   itemBuilder: (c, n) {
                     final i = items[n];
                     return ListTile(
+                      onTap: () => _showUnits(i),
                       leading: _thumb(i.id),
                       title: Text(i.name),
                       subtitle: Text([
