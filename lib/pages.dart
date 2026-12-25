@@ -25,6 +25,7 @@ class Line {
   final Map<String, dynamic> product;
   int qty;
   double cost = 0;
+  List<String> serials = [];
   Line(this.product, this.qty);
 }
 
@@ -202,10 +203,18 @@ class _LineEditorState extends State<LineEditor> {
                         builder: (_) => PickProductPage(
                             branchId: widget.branchId, pickerMode: true)))
                 : await pickProduct(context);
-            if (prod != null) {
-              setState(() {
-                lines.add(Line(prod, 1));
-              });
+            if (prod != null && mounted) {
+              final line = Line(prod, 1);
+              final isTransfer = context
+                          .findAncestorWidgetOfExactType<TransferScreen>() !=
+                      null ||
+                  context.findAncestorWidgetOfExactType<_TrfAddPage>() != null;
+              if (isTransfer) {
+                final ok =
+                    await addSerials(context, line, widget.branchId, lines);
+                if (ok == false) return;
+              }
+              if (mounted) setState(() => lines.add(line));
             }
           },
           icon: const Icon(Icons.add),
