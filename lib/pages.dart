@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'stock_drill.dart';
 import 'serial_picker.dart';
+import 'transfer_detail.dart';
 import 'purchase_orders.dart';
 import 'screens.dart' show BarcodeScanPage;
 import 'lao.dart';
@@ -1473,39 +1474,11 @@ class _TransferScreenState extends State<TransferScreen> {
                 '${items.length} ລາຍການ · ລວມ ${fmtNum(total)}${sent.length >= 10 ? ' · ${sent.substring(0, 10)}' : ''}',
                 style: TextStyle(color: p.mut, fontSize: 13)),
             const Divider(height: 24),
-            for (final e in items.asMap().entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: InkWell(
-                  onTap: () => _openProduct('${e.value['productId']}',
-                      pick(e.value, ['productName', 'name', 'productId'])),
-                  child: Row(children: [
-                    SizedBox(
-                        width: 22,
-                        child: Text('${e.key + 1}',
-                            style: TextStyle(color: p.mut, fontSize: 13))),
-                    _trfThumb('${e.value['productId']}'),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                          Text(
-                              pick(e.value,
-                                  ['productName', 'name', 'productId']),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          if (pick(e.value, ['poNo']).isNotEmpty)
-                            Text(pick(e.value, ['poNo']),
-                                style: TextStyle(color: p.mut, fontSize: 12)),
-                        ])),
-                    Text(
-                        '× ${fmtNum(num0(e.value['qty'] ?? e.value['quantity']).toDouble())}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
-                  ]),
-                ),
-              ),
+            TrfItems(
+                trf: t,
+                items: items,
+                thumb: (id) => _trfThumb(id),
+                onOpen: (id, name) => _openProduct(id, name)),
           ]),
         ),
       ),
