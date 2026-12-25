@@ -78,7 +78,10 @@ class _TrfItemsState extends State<TrfItems> {
             context,
             MaterialPageRoute(
                 builder: (_) => _EditSerialsPage(
-                    trfId: _trfId, productId: _id(m), name: _name(m))));
+                    trfId: _trfId,
+                    productId: _id(m),
+                    name: _name(m),
+                    poNo: pick(m, ['poNo']))));
         if (saved == true) _load();
       },
     );
@@ -161,8 +164,11 @@ class _TrfItemsState extends State<TrfItems> {
 
 class _EditSerialsPage extends StatefulWidget {
   const _EditSerialsPage(
-      {required this.trfId, required this.productId, required this.name});
-  final String trfId, productId, name;
+      {required this.trfId,
+      required this.productId,
+      required this.name,
+      required this.poNo});
+  final String trfId, productId, name, poNo;
   @override
   State<_EditSerialsPage> createState() => _EditSerialsPageState();
 }
@@ -220,6 +226,7 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
       required String number,
       required String code,
       required String serial,
+      required String po,
       required String state,
       bool header = false}) {
     final style =
@@ -235,6 +242,7 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
         SizedBox(width: 48, child: Text(number, style: style)),
         Expanded(flex: 3, child: Text(code, style: style)),
         Expanded(flex: 3, child: Text(serial, style: style)),
+        Expanded(flex: 2, child: Text(po, style: style)),
         Expanded(flex: 2, child: Text(state, style: style)),
       ]),
     );
@@ -247,7 +255,9 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
     final rows = (all ?? const <Map<String, dynamic>>[])
         .where((r) =>
             q.isEmpty ||
-            '${pick(r, ['barcode'])} ${pick(r, ['serial'])}'
+            '${pick(r, ['barcode'])} ${pick(r, ['serial'])} ${pick(r, [
+                  'poNumber'
+                ])}'
                 .toLowerCase()
                 .contains(q))
         .toList()
@@ -265,11 +275,12 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
           child: TextField(
             onChanged: (v) => setState(() => _q = v),
             decoration: const InputDecoration(
-                hintText: 'ຄົ້ນຫາ Barcode / Serial',
+                hintText: 'ຄົ້ນຫາ Barcode / Serial / PO',
                 prefixIcon: Icon(Icons.search)),
           ),
         ),
         Text('ເລືອກແລ້ວ ${_picked.length} / $_max'),
+        if (widget.poNo.isNotEmpty) Text('PO ໃນໃບໂອນ: ${widget.poNo}'),
         if (error != null) Text(error),
         Expanded(
           child: all == null
@@ -280,6 +291,7 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
                       number: '#',
                       code: 'Barcode',
                       serial: 'Serial',
+                      po: 'PO',
                       state: 'ສະຖານະ',
                       header: true),
                   Expanded(
@@ -307,6 +319,7 @@ class _EditSerialsPageState extends State<_EditSerialsPage> {
                               number: '${n + 1}',
                               code: code,
                               serial: pick(rows[n], ['serial']),
+                              po: pick(rows[n], ['poNumber']),
                               state: pick(rows[n], ['state'])),
                         );
                       },
