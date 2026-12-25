@@ -1,6 +1,7 @@
 import 'terminal_fix.dart';
 import 'atm_export.dart';
 import 'atm_edit.dart';
+import 'atm_move.dart' show AtmMovesPage;
 import 'part_status_chip.dart';
 import 'barcode_setup_page.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -435,6 +436,8 @@ class _HomeScreenState extends State<HomeScreen> {
             titleKeys: ['name'],
             subKeys: ['brandName', 'legacyName'],
             searchable: false);
+      case 'atmmoves':
+        return const AtmMovesPage(embedded: true);
       case 'atms':
         return ListPage(
           title: 'ຕູ້ ATM',

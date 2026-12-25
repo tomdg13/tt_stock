@@ -83,6 +83,8 @@ const menuGroups = <MenuGroup>[
   ]),
   MenuGroup('ຕູ້ ATM (ATM)', [
     MenuItemDef('atms', 'ຕູ້ ATM', Icons.atm, ['MENU_ATMS']),
+    MenuItemDef('atmmoves', 'ຄຳຂໍຍ້າຍຕູ້', Icons.drive_file_move_outlined,
+        ['MENU_ATMS']),
     MenuItemDef(
         'terms', 'Terminal', Icons.memory, ['MENU_TERMS']),
     MenuItemDef('actrep', 'Activity Report', Icons.fact_check_outlined,

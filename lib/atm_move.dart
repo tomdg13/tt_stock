@@ -11,7 +11,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
-import 'ldb_letterhead.dart' show LdbLetterhead, loadLetterhead, ldbPdfBackground;
+import 'ldb_letterhead.dart'
+    show LdbLetterhead, loadLetterhead, ldbPdfBackground;
 import 'product_images.dart';
 import 'type_image.dart';
 import 'widgets.dart';
@@ -113,7 +114,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
   String get _status => _move == null ? 'NEW' : pick(_move!, ['status']);
   bool get _editable => ['NEW', 'DRAFT', 'REJECTED'].contains(_status);
   String get _id => _move == null ? '' : pick(_move!, ['id']);
-  String get _signed => _move == null ? '' : _clean(pick(_move!, ['signedFile']));
+  String get _signed =>
+      _move == null ? '' : _clean(pick(_move!, ['signedFile']));
 
   @override
   void initState() {
@@ -138,10 +140,14 @@ class _AtmMovePageState extends State<AtmMovePage> {
   Future<void> _loadRefs() async {
     try {
       final brands = asList(await Api.get('/brands'));
-      final byId = {for (final b in brands) pick(b, ['id']): pick(b, ['name'])};
+      final byId = {
+        for (final b in brands) pick(b, ['id']): pick(b, ['name'])
+      };
       _brandRows
         ..clear()
-        ..addAll({for (final b in brands) pick(b, ['name']): b});
+        ..addAll({
+          for (final b in brands) pick(b, ['name']): b
+        });
       _modelRows.clear();
       _brandNames
         ..clear()
@@ -278,7 +284,9 @@ class _AtmMovePageState extends State<AtmMovePage> {
               value: o,
               child: Row(children: [
                 typeThumb(context, _imgFile(ak, o),
-                    size: 32, icon: Icons.image_outlined, folder: _imgFolder(ak)),
+                    size: 32,
+                    icon: Icons.image_outlined,
+                    folder: _imgFolder(ak)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(o, overflow: TextOverflow.ellipsis)),
               ]),
@@ -309,7 +317,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
             await Api.get('/atm-moves/${widget.moveId}') as Map);
       } else {
         for (final m in list) {
-          if (['DRAFT', 'SUBMITTED', 'REJECTED'].contains(pick(m, ['status']))) {
+          if (['DRAFT', 'SUBMITTED', 'REJECTED']
+              .contains(pick(m, ['status']))) {
             detail = Map<String, dynamic>.from(
                 await Api.get('/atm-moves/${pick(m, ['id'])}') as Map);
             break;
@@ -410,12 +419,15 @@ class _AtmMovePageState extends State<AtmMovePage> {
       'png': 'image/png',
       'webp': 'image/webp',
     };
-    final mime = mimes[f.name.split('.').last.toLowerCase()] ?? 'application/pdf';
+    final mime =
+        mimes[f.name.split('.').last.toLowerCase()] ?? 'application/pdf';
     final t = mime.split('/');
     await _run(() async {
       final base = Api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-      final req = http.MultipartRequest('POST', Uri.parse('$base/atm-moves/$_id/file'));
-      if (Api.token != null) req.headers['Authorization'] = 'Bearer ${Api.token}';
+      final req =
+          http.MultipartRequest('POST', Uri.parse('$base/atm-moves/$_id/file'));
+      if (Api.token != null)
+        req.headers['Authorization'] = 'Bearer ${Api.token}';
       req.files.add(http.MultipartFile.fromBytes('file', bytes,
           filename: f.name, contentType: MediaType(t[0], t[1])));
       final res = await http.Response.fromStream(
@@ -436,8 +448,10 @@ class _AtmMovePageState extends State<AtmMovePage> {
 
   Future<void> _submit() async {
     if (_signed.isEmpty) return _msg('ຕ້ອງອັບໂຫຼດເອກະສານທີ່ເຊັນແລ້ວກ່ອນສົ່ງ');
-    final ok = await _confirm('ສົ່ງຄຳຂໍໃຫ້ HQ?',
-        const Text('ຫຼັງສົ່ງແລ້ວ ສາຂາຈະແກ້ໄຂບໍ່ໄດ້ ຈົນກວ່າ HQ ຈະປະຕິເສດ.'), 'ສົ່ງ');
+    final ok = await _confirm(
+        'ສົ່ງຄຳຂໍໃຫ້ HQ?',
+        const Text('ຫຼັງສົ່ງແລ້ວ ສາຂາຈະແກ້ໄຂບໍ່ໄດ້ ຈົນກວ່າ HQ ຈະປະຕິເສດ.'),
+        'ສົ່ງ');
     if (!ok) return;
     await _run(() async {
       await Api.post('/atm-moves/$_id/submit', {});
@@ -447,7 +461,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
   }
 
   Future<void> _cancel() async {
-    final ok = await _confirm('ຍົກເລີກຄຳຂໍນີ້?', Text(_c['newAtmId']!.text), 'ຍົກເລີກຄຳຂໍ');
+    final ok = await _confirm(
+        'ຍົກເລີກຄຳຂໍນີ້?', Text(_c['newAtmId']!.text), 'ຍົກເລີກຄຳຂໍ');
     if (!ok) return;
     await _run(() async {
       await Api.post('/atm-moves/$_id/cancel', {});
@@ -457,19 +472,24 @@ class _AtmMovePageState extends State<AtmMovePage> {
 
   Future<void> _approve() async {
     final eff = TextEditingController(
-        text: _c['effectiveDate']!.text.isEmpty ? _today() : _c['effectiveDate']!.text);
+        text: _c['effectiveDate']!.text.isEmpty
+            ? _today()
+            : _c['effectiveDate']!.text);
     final note = TextEditingController();
     final ok = await _confirm(
         'ອະນຸມັດການຍ້າຍ?',
         Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('${widget.atmId} → ${_c['newAtmId']!.text}\nຕູ້ເກົ່າຈະເປັນ close, ສ້າງຕູ້ໃໝ່ເປັນ active ແລະ ຍ້າຍອຸປະກອນທີ່ຢູ່ໃນຕູ້ເກົ່າໄປຕູ້ໃໝ່.'),
+          Text(
+              '${widget.atmId} → ${_c['newAtmId']!.text}\nຕູ້ເກົ່າຈະເປັນ close, ສ້າງຕູ້ໃໝ່ເປັນ active ແລະ ຍ້າຍອຸປະກອນທີ່ຢູ່ໃນຕູ້ເກົ່າໄປຕູ້ໃໝ່.'),
           const SizedBox(height: 12),
           TextField(
               controller: eff,
-              decoration: const InputDecoration(labelText: 'ວັນທີມີຜົນ (yyyyMMdd)')),
+              decoration:
+                  const InputDecoration(labelText: 'ວັນທີມີຜົນ (yyyyMMdd)')),
           TextField(
               controller: note,
-              decoration: const InputDecoration(labelText: 'ໝາຍເຫດ (ບໍ່ບັງຄັບ)')),
+              decoration:
+                  const InputDecoration(labelText: 'ໝາຍເຫດ (ບໍ່ບັງຄັບ)')),
         ]),
         'ອະນຸມັດ');
     if (!ok) return;
@@ -523,17 +543,24 @@ class _AtmMovePageState extends State<AtmMovePage> {
   // ---------------------------------------------------------------- ພິມໜັງສືສະເໜີ
   Future<void> _print() async {
     if (_c['newAtmId']!.text.trim().isEmpty) return _msg('ໃສ່ເລກຕູ້ໃໝ່ກ່ອນພິມ');
-    final font = pw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT.ttf'));
-    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT-Bold.ttf'));
+    final font =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Phetsarath-OT.ttf'));
+    final bold = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/Phetsarath-OT-Bold.ttf'));
     // Phetsarath ບໍ່ມີຕົວອັກສອນ A-Z ຈຶ່ງໃຊ້ຟອນຕ໌ສຳຮອງ
     var fallback = <pw.Font>[];
     try {
-      fallback = [await PdfGoogleFonts.notoSansRegular(), await PdfGoogleFonts.notoSansBold()];
+      fallback = [
+        await PdfGoogleFonts.notoSansRegular(),
+        await PdfGoogleFonts.notoSansBold()
+      ];
     } catch (e) {
-      _msg('ໂຫຼດຟອນຕ໌ອັກສອນອັງກິດບໍ່ໄດ້ (ຕ້ອງມີອິນເຕີເນັດ) ຕົວ A-Z ອາດບໍ່ຂຶ້ນໃນເອກະສານ');
+      _msg(
+          'ໂຫຼດຟອນຕ໌ອັກສອນອັງກິດບໍ່ໄດ້ (ຕ້ອງມີອິນເຕີເນັດ) ຕົວ A-Z ອາດບໍ່ຂຶ້ນໃນເອກະສານ');
     }
     final doc = pw.Document(
-        theme: pw.ThemeData.withFont(base: font, bold: bold, fontFallback: fallback));
+        theme: pw.ThemeData.withFont(
+            base: font, bold: bold, fontFallback: fallback));
     String old(String k) => _clean(pick(_atm, [k]));
     String nw(String k) => _c[k]!.text.trim();
     // ຊື່ສາຂາເປັນພາສາລາວ (VAL_LAO) ຖ້າບໍ່ມີໃຊ້ຊື່ອັງກິດ
@@ -556,8 +583,18 @@ class _AtmMovePageState extends State<AtmMovePage> {
 
     final branchT = branchTitle(old('atmBranchId'));
     const months = [
-      'ມັງກອນ', 'ກຸມພາ', 'ມີນາ', 'ເມສາ', 'ພຶດສະພາ', 'ມິຖຸນາ',
-      'ກໍລະກົດ', 'ສິງຫາ', 'ກັນຍາ', 'ຕຸລາ', 'ພະຈິກ', 'ທັນວາ'
+      'ມັງກອນ',
+      'ກຸມພາ',
+      'ມີນາ',
+      'ເມສາ',
+      'ພຶດສະພາ',
+      'ມິຖຸນາ',
+      'ກໍລະກົດ',
+      'ສິງຫາ',
+      'ກັນຍາ',
+      'ຕຸລາ',
+      'ພະຈິກ',
+      'ທັນວາ'
     ];
     final d = DateTime.now();
     final date = '${d.day} ${months[d.month - 1]} ${d.year}';
@@ -567,16 +604,19 @@ class _AtmMovePageState extends State<AtmMovePage> {
     pw.Widget cell(String s, {bool head = false}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 3),
         child: pw.Text(s,
-            style: pw.TextStyle(fontSize: 10, fontWeight: head ? pw.FontWeight.bold : null)));
-    pw.TextStyle st(double size, {bool b = false}) =>
-        pw.TextStyle(fontSize: size, fontWeight: b ? pw.FontWeight.bold : null, lineSpacing: 3);
+            style: pw.TextStyle(
+                fontSize: 10, fontWeight: head ? pw.FontWeight.bold : null)));
+    pw.TextStyle st(double size, {bool b = false}) => pw.TextStyle(
+        fontSize: size,
+        fontWeight: b ? pw.FontWeight.bold : null,
+        lineSpacing: 3);
 
     // ວັກ: ຫຍໍ້ໜ້າ (ບັນທັດທຳອິດຖອຍເຂົ້າ)
     pw.Widget para(String s) => pw.RichText(
-        text: pw.TextSpan(style: st(12), children: [
-      pw.WidgetSpan(child: pw.SizedBox(width: 32)),
-      pw.TextSpan(text: s),
-    ]));
+            text: pw.TextSpan(style: st(12), children: [
+          pw.WidgetSpan(child: pw.SizedBox(width: 32)),
+          pw.TextSpan(text: s),
+        ]));
 
     // ແຖວຫຼັກສະແດງສະເໝີ, ຊ່ອງອື່ນສະແດງສະເພາະທີ່ປ່ຽນ
     final rows = <(String, String, String)>[
@@ -598,7 +638,10 @@ class _AtmMovePageState extends State<AtmMovePage> {
       ('ບຊ ເງິນເຫຼືອຕູ້', nw('accRemain')),
       ('ບຊ ເງິນຂາດຕູ້', nw('accShort')),
     ].where((a) => a.$2.isNotEmpty).toList();
-    final cassette = nw('cash').split(RegExp(r'\s*-\s*')).where((s) => s.isNotEmpty).toList();
+    final cassette = nw('cash')
+        .split(RegExp(r'\s*-\s*'))
+        .where((s) => s.isNotEmpty)
+        .toList();
     final withAcc = accs.isNotEmpty;
 
     // ຫົວ/ທ້າຍກະດາດ ທະນາຄານ ແບບດຽວກັບໃບເບີກອາໄຫຼ່
@@ -620,112 +663,136 @@ class _AtmMovePageState extends State<AtmMovePage> {
         buildBackground: l == null ? null : (_) => ldbPdfBackground(l),
       ),
       build: (_) => pw.FittedBox(
-        fit: pw.BoxFit.scaleDown,
-        alignment: pw.Alignment.topCenter,
-        child: pw.SizedBox(
-          width: pageW - 92,
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.SizedBox(height: 4),
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ', style: st(11, b: true)),
-            pw.Text(branchT, style: st(11)),
-          ]),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Text('ເລກທີ: ........................./ ......', style: st(11)),
-            pw.Text('ວັນທີ: $date', style: st(11)),
-          ]),
-        ]),
-        pw.SizedBox(height: 18),
-        pw.Center(child: pw.Text('ໜັງສືສະເໜີ', style: st(18, b: true))),
-        pw.SizedBox(height: 14),
-        pw.Text('ຮຽນ: ທ່ານ ຫົວໜ້າ ຝ່າຍເຕັກໂນໂລຊີ ແລະ ຂໍ້ມູນຂ່າວສານ ທີ່ເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ',
-            style: st(12, b: true)),
-        pw.Text(
-            withAcc
-                ? 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM ແລະ ແມັບບັນຊີຕູ້ ATM ເຂົ້າໃນລະບົບ Core Banking'
-                : 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM',
-            style: st(12, b: true)),
-        pw.SizedBox(height: 10),
-        para(
-            'ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ $branchT ຂໍຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອ ຂໍຍ້າຍຕູ້ ATM ເລກທີ ${widget.atmId} '
-            'ຈາກ ${old('atmLocation')} ໄປຕັ້ງຢູ່ $newLoc ເປັນເລກຕູ້ໃໝ່ $newId'
-            '${withAcc ? ' ແລະ Mapping ບັນຊີຕູ້ ATM ເຂົ້າລະບົບ Core Banking' : ''} ເຊິ່ງມີລາຍລະອຽດດັ່ງລຸ່ມນີ້:'),
-        if (nw('reason').isNotEmpty)
-          pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 4),
-              child: pw.Text('ເຫດຜົນ: ${nw('reason')}', style: st(12))),
-        pw.SizedBox(height: 10),
-        pw.Text('1. ຂໍ້ມູນຕູ້ ATM ທີ່ຍ້າຍ', style: st(12, b: true)),
-        pw.SizedBox(height: 4),
-        pw.Table(
-          border: pw.TableBorder.all(width: 0.7),
-          columnWidths: {
-            0: const pw.FixedColumnWidth(34),
-            1: const pw.FlexColumnWidth(2.2),
-            2: const pw.FlexColumnWidth(3),
-            3: const pw.FlexColumnWidth(3),
-          },
-          children: [
-            pw.TableRow(children: [
-              cell('ລຳດັບ', head: true),
-              cell('ລາຍການ', head: true),
-              cell('ຂໍ້ມູນເກົ່າ', head: true),
-              cell('ຂໍ້ມູນໃໝ່', head: true),
-            ]),
-            for (var i = 0; i < rows.length; i++)
-              pw.TableRow(children: [
-                cell('${i + 1}'),
-                cell(rows[i].$1),
-                cell(rows[i].$2),
-                cell(rows[i].$3),
-              ]),
-          ],
-        ),
-        pw.SizedBox(height: 10),
-        if (withAcc) ...[
-          pw.Text('2. ເລກບັນຊີ Core Banking ຂອງຕູ້ ATM ເລກທີ $newId  ($newLoc)',
-              style: st(12, b: true)),
-          pw.SizedBox(height: 3),
-          pw.Padding(
-              padding: const pw.EdgeInsets.only(left: 12),
-              child: pw.Wrap(spacing: 20, runSpacing: 2, children: [
-                for (final a in accs)
-                  pw.Text('${a.$1.replaceFirst('ບຊ ', 'ບັນຊີ')}: ${a.$2}',
-                      style: st(11)),
-              ])),
-          pw.SizedBox(height: 6),
-        ],
-        pw.Text(
-            'ໝາຍເຫດ: ຂໍ້ມູນທາງດ້ານເຕັກນິກ  ATM IP: ${nw('newIp')}'
-            '${nw('serialAtm').isEmpty ? '' : '   Serial: ${nw('serialAtm')}'}',
-            style: st(11)),
-        if (cassette.isNotEmpty)
-          pw.Text(
-              'Cassette: ${[for (var i = 0; i < cassette.length; i++) '${i + 1}: ${cassette[i]}'].join('   ')}',
-              style: st(11)),
-        pw.SizedBox(height: 12),
-        para('ດັ່ງນັ້ນ, ຈຶ່ງຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອຄົ້ນຄວ້າ ແລະ ພິຈາລະນາຕາມຄວາມເໝາະສົມດ້ວຍ.'),
-        pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text('ຮຽນມາດ້ວຍຄວາມເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ.', style: st(12))),
-        pw.SizedBox(height: 14),
-        pw.Align(
-          alignment: pw.Alignment.centerRight,
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.topCenter,
           child: pw.SizedBox(
-            width: 230,
-            child: pw.Column(children: [
-              pw.Text('ຫົວໜ້າ $branchT', style: st(12, b: true)),
-              pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ', style: st(12, b: true)),
-              pw.SizedBox(height: 56),
-              pw.Text('(.........................................)', style: st(12)),
-            ]),
-          ),
-        ),
-      ]))),
+              width: pageW - 92,
+              child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(height: 4),
+                    pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
+                                    style: st(11, b: true)),
+                                pw.Text(branchT, style: st(11)),
+                              ]),
+                          pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.end,
+                              children: [
+                                pw.Text(
+                                    'ເລກທີ: ........................./ ......',
+                                    style: st(11)),
+                                pw.Text('ວັນທີ: $date', style: st(11)),
+                              ]),
+                        ]),
+                    pw.SizedBox(height: 18),
+                    pw.Center(
+                        child: pw.Text('ໜັງສືສະເໜີ', style: st(18, b: true))),
+                    pw.SizedBox(height: 14),
+                    pw.Text(
+                        'ຮຽນ: ທ່ານ ຫົວໜ້າ ຝ່າຍເຕັກໂນໂລຊີ ແລະ ຂໍ້ມູນຂ່າວສານ ທີ່ເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ',
+                        style: st(12, b: true)),
+                    pw.Text(
+                        withAcc
+                            ? 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM ແລະ ແມັບບັນຊີຕູ້ ATM ເຂົ້າໃນລະບົບ Core Banking'
+                            : 'ເລື່ອງ: ຂໍຍ້າຍຕູ້ ATM',
+                        style: st(12, b: true)),
+                    pw.SizedBox(height: 10),
+                    para(
+                        'ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ $branchT ຂໍຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອ ຂໍຍ້າຍຕູ້ ATM ເລກທີ ${widget.atmId} '
+                        'ຈາກ ${old('atmLocation')} ໄປຕັ້ງຢູ່ $newLoc ເປັນເລກຕູ້ໃໝ່ $newId'
+                        '${withAcc ? ' ແລະ Mapping ບັນຊີຕູ້ ATM ເຂົ້າລະບົບ Core Banking' : ''} ເຊິ່ງມີລາຍລະອຽດດັ່ງລຸ່ມນີ້:'),
+                    if (nw('reason').isNotEmpty)
+                      pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 4),
+                          child: pw.Text('ເຫດຜົນ: ${nw('reason')}',
+                              style: st(12))),
+                    pw.SizedBox(height: 10),
+                    pw.Text('1. ຂໍ້ມູນຕູ້ ATM ທີ່ຍ້າຍ', style: st(12, b: true)),
+                    pw.SizedBox(height: 4),
+                    pw.Table(
+                      border: pw.TableBorder.all(width: 0.7),
+                      columnWidths: {
+                        0: const pw.FixedColumnWidth(34),
+                        1: const pw.FlexColumnWidth(2.2),
+                        2: const pw.FlexColumnWidth(3),
+                        3: const pw.FlexColumnWidth(3),
+                      },
+                      children: [
+                        pw.TableRow(children: [
+                          cell('ລຳດັບ', head: true),
+                          cell('ລາຍການ', head: true),
+                          cell('ຂໍ້ມູນເກົ່າ', head: true),
+                          cell('ຂໍ້ມູນໃໝ່', head: true),
+                        ]),
+                        for (var i = 0; i < rows.length; i++)
+                          pw.TableRow(children: [
+                            cell('${i + 1}'),
+                            cell(rows[i].$1),
+                            cell(rows[i].$2),
+                            cell(rows[i].$3),
+                          ]),
+                      ],
+                    ),
+                    pw.SizedBox(height: 10),
+                    if (withAcc) ...[
+                      pw.Text(
+                          '2. ເລກບັນຊີ Core Banking ຂອງຕູ້ ATM ເລກທີ $newId  ($newLoc)',
+                          style: st(12, b: true)),
+                      pw.SizedBox(height: 3),
+                      pw.Padding(
+                          padding: const pw.EdgeInsets.only(left: 12),
+                          child: pw.Wrap(spacing: 20, runSpacing: 2, children: [
+                            for (final a in accs)
+                              pw.Text(
+                                  '${a.$1.replaceFirst('ບຊ ', 'ບັນຊີ')}: ${a.$2}',
+                                  style: st(11)),
+                          ])),
+                      pw.SizedBox(height: 6),
+                    ],
+                    pw.Text(
+                        'ໝາຍເຫດ: ຂໍ້ມູນທາງດ້ານເຕັກນິກ  ATM IP: ${nw('newIp')}'
+                        '${nw('serialAtm').isEmpty ? '' : '   Serial: ${nw('serialAtm')}'}',
+                        style: st(11)),
+                    if (cassette.isNotEmpty)
+                      pw.Text(
+                          'Cassette: ${[
+                            for (var i = 0; i < cassette.length; i++)
+                              '${i + 1}: ${cassette[i]}'
+                          ].join('   ')}',
+                          style: st(11)),
+                    pw.SizedBox(height: 12),
+                    para(
+                        'ດັ່ງນັ້ນ, ຈຶ່ງຮຽນສະເໜີມາຍັງທ່ານ ເພື່ອຄົ້ນຄວ້າ ແລະ ພິຈາລະນາຕາມຄວາມເໝາະສົມດ້ວຍ.'),
+                    pw.Align(
+                        alignment: pw.Alignment.centerRight,
+                        child: pw.Text('ຮຽນມາດ້ວຍຄວາມເຄົາລົບ ແລະ ນັບຖືຢ່າງສູງ.',
+                            style: st(12))),
+                    pw.SizedBox(height: 14),
+                    pw.Align(
+                      alignment: pw.Alignment.centerRight,
+                      child: pw.SizedBox(
+                        width: 230,
+                        child: pw.Column(children: [
+                          pw.Text('ຫົວໜ້າ $branchT', style: st(12, b: true)),
+                          pw.Text('ທະນາຄານ ພັດທະນາລາວ ຈຳກັດ',
+                              style: st(12, b: true)),
+                          pw.SizedBox(height: 56),
+                          pw.Text('(.........................................)',
+                              style: st(12)),
+                        ]),
+                      ),
+                    ),
+                  ]))),
     ));
     await Printing.layoutPdf(
-        name: 'ATM-move-${widget.atmId}-$newId.pdf', onLayout: (_) async => doc.save());
+        name: 'ATM-move-${widget.atmId}-$newId.pdf',
+        onLayout: (_) async => doc.save());
   }
 
   // ---------------------------------------------------------------- UI
@@ -738,26 +805,32 @@ class _AtmMovePageState extends State<AtmMovePage> {
           Row(children: [
             Icon(Icons.lock_outline, color: cs.onSurfaceVariant),
             const SizedBox(width: 8),
-            Text('ຂໍ້ມູນເກົ່າ (ອ່ານຢ່າງດຽວ)', style: Theme.of(context).textTheme.titleMedium),
+            Text('ຂໍ້ມູນເກົ່າ (ອ່ານຢ່າງດຽວ)',
+                style: Theme.of(context).textTheme.titleMedium),
           ]),
           const SizedBox(height: 12),
           for (final r in _oldRows)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.$1, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-                Builder(builder: (_) {
-                  final v = _clean(pick(_atm, [r.$2]));
-                  final img = v.isEmpty ? '' : _imgFile(r.$2, v);
-                  return Row(children: [
-                    if (img.isNotEmpty) ...[
-                      typeThumb(context, img, size: 28, folder: _imgFolder(r.$2)),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(child: Text(v.isEmpty ? '-' : v)),
-                  ]);
-                }),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.$1,
+                        style: TextStyle(
+                            fontSize: 12, color: cs.onSurfaceVariant)),
+                    Builder(builder: (_) {
+                      final v = _clean(pick(_atm, [r.$2]));
+                      final img = v.isEmpty ? '' : _imgFile(r.$2, v);
+                      return Row(children: [
+                        if (img.isNotEmpty) ...[
+                          typeThumb(context, img,
+                              size: 28, folder: _imgFolder(r.$2)),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(child: Text(v.isEmpty ? '-' : v)),
+                      ]);
+                    }),
+                  ]),
             ),
         ]),
       ),
@@ -778,7 +851,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
           const SizedBox(height: 4),
           Text('ທຸກຊ່ອງຄັດລອກຈາກຕູ້ເກົ່າ ແກ້ສະເພາະສິ່ງທີ່ປ່ຽນ',
               style: TextStyle(
-                  fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           LayoutBuilder(builder: (context, box) {
             final cols = box.maxWidth >= 640 ? 2 : 1;
@@ -804,20 +878,30 @@ class _AtmMovePageState extends State<AtmMovePage> {
             const SizedBox(width: 12),
             if (_move != null)
               Expanded(
-                  child: Text('ຄຳຂໍເລກທີ #$_id · ${_clean(pick(_move!, ['requestedBy']))}',
+                  child: Text(
+                      'ຄຳຂໍເລກທີ #$_id · ${_clean(pick(_move!, [
+                            'requestedBy'
+                          ]))}',
                       style: TextStyle(color: cs.onSurfaceVariant))),
           ]),
           if (['APPROVED', 'CANCELLED'].contains(_status) && _move != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                  '${_status == 'APPROVED' ? 'ອະນຸມັດ' : 'ຍົກເລີກ'} ໂດຍ ${_clean(pick(_move!, ['decidedBy']))} · ${_clean(pick(_move!, ['decidedAt']))}'
-                  '${_status == 'APPROVED' ? '\nຕູ້ໃໝ່: ${_clean(pick(_move!, ['newAtmId']))}   ວັນມີຜົນ: ${_clean(pick(_move!, ['effectiveDate']))}' : ''}'),
+                  '${_status == 'APPROVED' ? 'ອະນຸມັດ' : 'ຍົກເລີກ'} ໂດຍ ${_clean(pick(_move!, [
+                    'decidedBy'
+                  ]))} · ${_clean(pick(_move!, ['decidedAt']))}'
+                  '${_status == 'APPROVED' ? '\nຕູ້ໃໝ່: ${_clean(pick(_move!, [
+                          'newAtmId'
+                        ]))}   ວັນມີຜົນ: ${_clean(pick(_move!, [
+                          'effectiveDate'
+                        ]))}' : ''}'),
             ),
           if (_status == 'REJECTED' && note.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('HQ ປະຕິເສດ: $note', style: TextStyle(color: cs.error)),
+              child:
+                  Text('HQ ປະຕິເສດ: $note', style: TextStyle(color: cs.error)),
             ),
           if (_signed.isNotEmpty)
             Padding(
@@ -826,7 +910,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
                 const Icon(Icons.attach_file, size: 18),
                 const SizedBox(width: 6),
                 Expanded(child: Text('ເອກະສານທີ່ເຊັນແລ້ວ ອັບໂຫຼດແລ້ວ')),
-                TextButton(onPressed: _openSigned, child: const Text('ເປີດເບິ່ງ')),
+                TextButton(
+                    onPressed: _openSigned, child: const Text('ເປີດເບິ່ງ')),
               ]),
             ),
         ]),
@@ -836,7 +921,8 @@ class _AtmMovePageState extends State<AtmMovePage> {
 
   Widget _bar() {
     final cs = Theme.of(context).colorScheme;
-    Widget item(IconData icon, String label, VoidCallback? onTap, {bool primary = false}) {
+    Widget item(IconData icon, String label, VoidCallback? onTap,
+        {bool primary = false}) {
       final off = onTap == null || _busy;
       final color = off
           ? cs.onSurface.withValues(alpha: 0.38)
@@ -853,7 +939,9 @@ class _AtmMovePageState extends State<AtmMovePage> {
                 width: 56,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: primary && !off ? cs.primary.withValues(alpha: 0.18) : null,
+                  color: primary && !off
+                      ? cs.primary.withValues(alpha: 0.18)
+                      : null,
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Icon(icon, color: color),
@@ -871,9 +959,12 @@ class _AtmMovePageState extends State<AtmMovePage> {
       items.addAll([
         item(Icons.save, 'ບັນທຶກຮ່າງ', _save),
         item(Icons.print, 'ພິມເອກະສານ', _print),
-        item(Icons.upload_file, 'ອັບໂຫຼດໃບເຊັນ', _move == null ? null : _upload),
-        item(Icons.cancel_outlined, 'ຍົກເລີກຄຳຂໍ', _move == null ? null : _cancel),
-        item(Icons.send, 'ສົ່ງ HQ', _move == null ? null : _submit, primary: true),
+        item(
+            Icons.upload_file, 'ອັບໂຫຼດໃບເຊັນ', _move == null ? null : _upload),
+        item(Icons.cancel_outlined, 'ຍົກເລີກຄຳຂໍ',
+            _move == null ? null : _cancel),
+        item(Icons.send, 'ສົ່ງ HQ', _move == null ? null : _submit,
+            primary: true),
       ]);
     } else if (_status == 'SUBMITTED') {
       items.addAll([
@@ -885,11 +976,14 @@ class _AtmMovePageState extends State<AtmMovePage> {
     } else if (_status == 'APPROVED' || _status == 'CANCELLED') {
       items.addAll([
         item(Icons.print, 'ພິມເອກະສານ', _print),
-        item(Icons.visibility, 'ເບິ່ງໃບເຊັນ', _signed.isEmpty ? null : _openSigned),
+        item(Icons.visibility, 'ເບິ່ງໃບເຊັນ',
+            _signed.isEmpty ? null : _openSigned),
       ]);
     }
     if (items.isEmpty) return const SizedBox.shrink();
-    return Material(color: cs.surfaceContainer, child: SafeArea(child: Row(children: items)));
+    return Material(
+        color: cs.surfaceContainer,
+        child: SafeArea(child: Row(children: items)));
   }
 
   @override
@@ -902,26 +996,36 @@ class _AtmMovePageState extends State<AtmMovePage> {
           IconButton(
               tooltip: 'ລາຍການຄຳຂໍຍ້າຍຕູ້ທັງໝົດ',
               icon: const Icon(Icons.list_alt),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const AtmMovesPage()))),
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const AtmMovesPage()))),
         ],
       ),
       body: !_ready
-          ? Center(child: _error.isEmpty ? const CircularProgressIndicator() : Text(_error))
+          ? Center(
+              child: _error.isEmpty
+                  ? const CircularProgressIndicator()
+                  : Text(_error))
           : (_move == null && !active)
-              ? const Center(child: Text('ຕູ້ນີ້ບໍ່ໄດ້ເປັນ active ຈຶ່ງຍ້າຍບໍ່ໄດ້'))
+              ? const Center(
+                  child: Text('ຕູ້ນີ້ບໍ່ໄດ້ເປັນ active ຈຶ່ງຍ້າຍບໍ່ໄດ້'))
               : ListView(padding: const EdgeInsets.all(16), children: [
                   _statusCard(),
                   const SizedBox(height: 12),
                   LayoutBuilder(builder: (context, box) {
                     final wide = box.maxWidth >= 760;
                     return wide
-                        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(child: _oldCard()),
-                            const SizedBox(width: 12),
-                            Expanded(flex: 2, child: _newCard()),
-                          ])
-                        : Column(children: [_oldCard(), const SizedBox(height: 12), _newCard()]);
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Expanded(child: _oldCard()),
+                                const SizedBox(width: 12),
+                                Expanded(flex: 2, child: _newCard()),
+                              ])
+                        : Column(children: [
+                            _oldCard(),
+                            const SizedBox(height: 12),
+                            _newCard()
+                          ]);
                   }),
                 ]),
       bottomNavigationBar: _ready ? _bar() : null,
@@ -952,8 +1056,13 @@ class _AtmMovesPageState extends State<AtmMovesPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final r = asList(await Api.get('/atm-moves${_status.isEmpty ? '' : '?status=$_status'}'));
-      if (mounted) setState(() { _rows = r; _error = ''; });
+      final r = asList(await Api.get(
+          '/atm-moves${_status.isEmpty ? '' : '?status=$_status'}'));
+      if (mounted)
+        setState(() {
+          _rows = r;
+          _error = '';
+        });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -964,60 +1073,73 @@ class _AtmMovesPageState extends State<AtmMovesPage> {
   @override
   Widget build(BuildContext context) {
     final body = Column(children: [
-        if (widget.embedded)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Text('ຄຳຂໍຍ້າຍຕູ້ ATM',
-                style: Theme.of(context).textTheme.titleMedium),
-          ),
+      if (widget.embedded)
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 8, children: [
-            for (final s in ['SUBMITTED', 'DRAFT', 'REJECTED', 'APPROVED', ''])
-              ChoiceChip(
-                label: Text(s.isEmpty ? 'ທັງໝົດ' : (_statusLabel[s] ?? s)),
-                selected: _status == s,
-                onSelected: (_) {
-                  _status = s;
-                  _load();
-                },
-              ),
-          ]),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Text('ຄຳຂໍຍ້າຍຕູ້ ATM',
+              style: Theme.of(context).textTheme.titleMedium),
         ),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error.isNotEmpty
-                  ? Center(child: Text(_error))
-                  : _rows.isEmpty
-                      ? const Center(child: Text('ບໍ່ມີຄຳຂໍ'))
-                      : ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-                          for (final r in _rows)
-                            Card(
-                              child: ListTile(
-                                title: Text('${pick(r, ['oldAtmId'])}  →  ${pick(r, ['newAtmId'])}'),
-                                subtitle: Text(
-                                    '${_clean(pick(r, ['oldLocation']))}  →  ${_clean(pick(r, ['newLocation']))}\n'
-                                    '${_clean(pick(r, ['requestedBy']))} · ${pick(r, ['requestedAt'])}'),
-                                isThreeLine: true,
-                                trailing: Chip(
-                                    label: Text(_statusLabel[pick(r, ['status'])] ??
-                                        pick(r, ['status']))),
-                                onTap: () async {
-                                  await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (_) => AtmMovePage(pick(r, ['oldAtmId']),
-                                              moveId: int.tryParse(pick(r, ['id'])))));
-                                  _load();
-                                },
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Wrap(spacing: 8, children: [
+          for (final s in ['SUBMITTED', 'DRAFT', 'REJECTED', 'APPROVED', ''])
+            ChoiceChip(
+              label: Text(s.isEmpty ? 'ທັງໝົດ' : (_statusLabel[s] ?? s)),
+              selected: _status == s,
+              onSelected: (_) {
+                _status = s;
+                _load();
+              },
+            ),
+        ]),
+      ),
+      Expanded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error.isNotEmpty
+                ? Center(child: Text(_error))
+                : _rows.isEmpty
+                    ? const Center(child: Text('ບໍ່ມີຄຳຂໍ'))
+                    : ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                            for (final r in _rows)
+                              Card(
+                                child: ListTile(
+                                  title: Text('${pick(r, [
+                                        'oldAtmId'
+                                      ])}  →  ${pick(r, ['newAtmId'])}'),
+                                  subtitle: Text('${_clean(pick(r, [
+                                        'oldLocation'
+                                      ]))}  →  ${_clean(pick(r, [
+                                        'newLocation'
+                                      ]))}\n'
+                                      '${_clean(pick(r, [
+                                        'requestedBy'
+                                      ]))} · ${pick(r, ['requestedAt'])}'),
+                                  isThreeLine: true,
+                                  trailing: Chip(
+                                      label: Text(
+                                          _statusLabel[pick(r, ['status'])] ??
+                                              pick(r, ['status']))),
+                                  onTap: () async {
+                                    await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) => AtmMovePage(
+                                                pick(r, ['oldAtmId']),
+                                                moveId: int.tryParse(
+                                                    pick(r, ['id'])))));
+                                    _load();
+                                  },
+                                ),
                               ),
-                            ),
-                        ]),
-        ),
-      ]);
+                          ]),
+      ),
+    ]);
     return widget.embedded
         ? body
-        : Scaffold(appBar: AppBar(title: const Text('ຄຳຂໍຍ້າຍຕູ້ ATM')), body: body);
+        : Scaffold(
+            appBar: AppBar(title: const Text('ຄຳຂໍຍ້າຍຕູ້ ATM')), body: body);
   }
 }

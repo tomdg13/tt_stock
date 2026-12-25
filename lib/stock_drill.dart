@@ -59,6 +59,7 @@ class _StockDrillState extends State<StockDrill> {
   bool _low = false;
   String? _brand;
   String? _model;
+  String? _branchSel; // branch filter, null = all branches
   late Future<dynamic> _f = Api.get('/stock/overview');
 
   void _reload() => setState(() {
@@ -116,6 +117,7 @@ class _StockDrillState extends State<StockDrill> {
     final q = _q.text.trim().toLowerCase();
     return rows.where((r) {
       if (_low && !_isLow(r)) return false;
+      if (_branchSel != null && pick(r, ['branchName']) != _branchSel) return false;
       if (q.isEmpty) return true;
       return pick(r, ['productName']).toLowerCase().contains(q) ||
           pick(r, ['brandName']).toLowerCase().contains(q) ||
@@ -162,9 +164,37 @@ class _StockDrillState extends State<StockDrill> {
                 TextButton(onPressed: _reload, child: const Text('ລອງໃໝ່')),
               ]));
             }
-            final rows = _filter(asList(s.data));
-            return RefreshIndicator(
-                onRefresh: () async => _reload(), child: _body(p, rows));
+            final all = asList(s.data);
+            final branches = <String>{
+              for (final r in all)
+                if (pick(r, ['branchName']).isNotEmpty) pick(r, ['branchName'])
+            }.toList()
+              ..sort();
+            final rows = _filter(all);
+            return Column(children: [
+              if (branches.length > 1 || _branchSel != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _branchSel,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'ສາຂາ', isDense: true),
+                    items: [
+                      const DropdownMenuItem<String>(
+                          value: null, child: Text('ທຸກສາຂາ')),
+                      for (final b in branches)
+                        DropdownMenuItem(value: b, child: Text(b)),
+                    ],
+                    onChanged: (v) => setState(() => _branchSel = v),
+                  ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                    onRefresh: () async => _reload(),
+                    child: _body(p, rows)),
+              ),
+            ]);
           },
         ),
       ),
