@@ -16,6 +16,7 @@ class _Node {
 const _tree = <_Node>[
   _Node('ພາບລວມ', [
     'REPORT_VIEW',
+    'MENU_HIST',
     'CAMERA_VIEW',
     'FORECAST_VIEW',
     'SEARCH_VIEW',
@@ -31,21 +32,34 @@ const _tree = <_Node>[
     _Node('ໂອນສາຂາ', ['TRANSFER_SEND', 'TRANSFER_RECEIVE']),
     'STOCK_COUNT',
     _Node('ໃບເບີກອາໄຫຼ່',
-        ['WD_S2', 'WD_S3', 'WD_S4', 'WD_S5', 'WD_S6', 'WD_S7']),
+        ['MENU_WDCHECK', 'WD_S2', 'WD_S3', 'WD_S4', 'WD_S5', 'WD_S6', 'WD_S7']),
     'BARCODE_VIEW',
   ]),
-  _Node('ສະຕັອກ', ['STOCK_VIEW', 'BIN_MANAGE']),
+  _Node('ສະຕັອກ', ['STOCK_VIEW', 'BIN_MANAGE', 'MENU_BINS']),
   _Node('ຮັບເຂົ້າ', ['RECEIVE']),
   _Node('ເອົາອອກ', ['ISSUE']),
   _Node('ເພີ່ມເຕີມ', [
-    _Node('ເມນູຂ້າງ', ['MENU_SERVER', 'MENU_HIST', 'MENU_SER', 'MENU_ACTREP', 'MENU_TTYPES', 'MENU_BINS', 'MENU_WDCHECK', 'MENU_RQALL', 'MENU_RQBR',
-        'MENU_REQ', 'MENU_PROD', 'MENU_ATMS', 'MENU_TERMS']),
-    _Node('ຂໍອາໄຫຼ່', ['REQUEST_SEND', 'REQUEST_APPROVE']),
-    _Node('ສິນຄ້າ', ['PRODUCT_MANAGE', 'SERIAL_MANAGE']),
-    'PO_MANAGE',
-    'ATM_MANAGE',
-    _Node('ຜູ້ໃຊ້ ແລະ ສາຂາ',
-        ['USER_MANAGE', 'ROLE_MANAGE', 'BRANCH_MANAGE']),
+    _Node('ຕູ້ ATM', [
+      'MENU_ATMS',
+      'MENU_TERMS',
+      'MENU_ACTREP',
+      'MENU_TTYPES',
+      'ATM_MANAGE',
+      'ATM_MOVE',
+      'ATM_MOVE_APPROVE'
+    ]),
+    _Node(
+        'ສິນຄ້າ', ['MENU_PROD', 'MENU_SER', 'PRODUCT_MANAGE', 'SERIAL_MANAGE']),
+    _Node('ຈັດຊື້', ['PO_MANAGE']),
+    _Node('ຂໍອາໄຫຼ່', [
+      'MENU_REQ',
+      'MENU_RQALL',
+      'MENU_RQBR',
+      'REQUEST_SEND',
+      'REQUEST_APPROVE'
+    ]),
+    _Node('ຜູ້ໃຊ້ ແລະ ສາຂາ', ['USER_MANAGE', 'ROLE_MANAGE', 'BRANCH_MANAGE']),
+    _Node('ຕັ້ງຄ່າ', ['MENU_SERVER']),
   ]),
 ];
 
@@ -127,8 +141,7 @@ class _PermGroupsState extends State<PermGroups> {
               Text('$on/${rows.length}',
                   style: TextStyle(color: p.mut, fontSize: 12)),
               const SizedBox(width: 8),
-              Icon(open ? Icons.expand_less : Icons.expand_more,
-                  color: p.mut),
+              Icon(open ? Icons.expand_less : Icons.expand_more, color: p.mut),
             ]),
           ),
         ),
