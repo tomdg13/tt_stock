@@ -60,6 +60,7 @@ class _StockDrillState extends State<StockDrill> {
   String? _brand;
   String? _model;
   String? _branchSel; // branch filter, null = all branches
+  int _view = 2; // 0 = list, 1 = table, 2 = group (brand > model > product)
   late Future<dynamic> _f = Api.get('/stock/overview');
 
   void _reload() => setState(() {
@@ -189,10 +190,28 @@ class _StockDrillState extends State<StockDrill> {
                     onChanged: (v) => setState(() => _branchSel = v),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, icon: Icon(Icons.view_list)),
+                      ButtonSegment(
+                          value: 1, icon: Icon(Icons.table_chart_outlined)),
+                      ButtonSegment(
+                          value: 2, icon: Icon(Icons.folder_outlined)),
+                    ],
+                    selected: {_view},
+                    onSelectionChanged: (v) => setState(() => _view = v.first),
+                  ),
+                ),
+              ),
               Expanded(
                 child: RefreshIndicator(
                     onRefresh: () async => _reload(),
-                    child: _body(p, rows)),
+                    child: _view == 2 ? _body(p, rows) : _flat(p, rows)),
               ),
             ]);
           },
@@ -259,6 +278,80 @@ class _StockDrillState extends State<StockDrill> {
     if (_brand == null) return _groupTable(p, scoped, byBrand: true);
     if (_model == null) return _groupTable(p, scoped, byBrand: false);
     return _itemTable(p, scoped);
+  }
+
+  /// one row per product and branch (the overview also has one row per model)
+  List<Map<String, dynamic>> _flatRows(List<Map<String, dynamic>> rows) {
+    final m = <String, Map<String, dynamic>>{};
+    for (final r in rows) {
+      m.putIfAbsent('${pick(r, ['productId'])}|${pick(r, ['branchId'])}', () => r);
+    }
+    final l = m.values.toList();
+    l.sort((a, b) {
+      final c = _brandOf(a).compareTo(_brandOf(b));
+      if (c != 0) return c;
+      final d = pick(a, ['productName']).compareTo(pick(b, ['productName']));
+      if (d != 0) return d;
+      return pick(a, ['branchName']).compareTo(pick(b, ['branchName']));
+    });
+    return l;
+  }
+
+  String _qtyText(Map<String, dynamic> r) {
+    final q = num.tryParse(pick(r, ['qty'])) ?? 0;
+    return q % 1 == 0 ? '${q.toInt()}' : '$q';
+  }
+
+  /// list view (0) and table view (1)
+  Widget _flat(Pal p, List<Map<String, dynamic>> rows) {
+    final list = _flatRows(rows);
+    if (list.isEmpty) {
+      return ListView(children: [
+        const SizedBox(height: 120),
+        Center(child: Text('ຍັງບໍ່ມີລາຍການ', style: TextStyle(color: p.mut))),
+      ]);
+    }
+    if (_view == 1) {
+      return _wrap(_table(p, const [
+        DataColumn(label: Text('Brand')),
+        DataColumn(label: Text('ຮຸ່ນ')),
+        DataColumn(label: Text('ສິນຄ້າ')),
+        DataColumn(label: Text('ສາຂາ')),
+        DataColumn(label: Text('ຈຳນວນ'), numeric: true),
+      ], [
+        for (final r in list)
+          DataRow(cells: [
+            DataCell(Text(_brandOf(r))),
+            DataCell(Text(_modelOf(r))),
+            DataCell(Text(pick(r, ['productName']))),
+            DataCell(Text(pick(r, ['branchName']))),
+            DataCell(Text(_qtyText(r),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: _isLow(r) ? Colors.redAccent : null))),
+          ]),
+      ]));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      itemCount: list.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (_, i) {
+        final r = list[i];
+        return ListTile(
+          leading: _pthumb(p, pick(r, ['productId'])),
+          title: Text(pick(r, ['productName'])),
+          subtitle: Text([pick(r, ['branchName']), _brandOf(r), _modelOf(r)]
+              .where((x) => x.isNotEmpty)
+              .join(' · ')),
+          trailing: Text(_qtyText(r),
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _isLow(r) ? Colors.redAccent : null)),
+        );
+      },
+    );
   }
 
   Widget _wrap(Widget table) {

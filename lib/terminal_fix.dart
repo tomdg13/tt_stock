@@ -208,7 +208,6 @@ class _TerminalFixPageState extends State<TerminalFixPage> {
                 style: const TextStyle(fontSize: 12)),
           ),
           FixDocsButton(r['docs'] as List? ?? const []),
-          FixMoreButton(r, hq, _reload),
           if (action != null) ...[const SizedBox(height: 8), action],
         ]),
       ]),

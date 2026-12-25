@@ -60,3 +60,7 @@ dist/
 uploads/
 *.bak*
 *.bak*
+
+# backups
+*.bak*
+*.after_change

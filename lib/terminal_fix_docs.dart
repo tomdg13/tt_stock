@@ -540,7 +540,6 @@ class FixMoreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = '${ticket['status']}';
     final items = <String, String>{
-      if (st == 'PENDING') 'self': 'ແປງເອງ (ໃຊ້ອາໄຫຼ່ສາຂາ)',
       if (isHq && (st == 'SENT' || st == 'RECEIVED')) 'atm': 'ເລືອກຕູ້ຕົ້ນທາງ',
       if (st == 'SENT') 'cancel': 'ຍົກເລີກການສົ່ງ',
       if (isHq && st == 'RECEIVED') 'scrap': 'ແປງບໍ່ໄດ້ → No Use',
