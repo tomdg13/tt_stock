@@ -155,6 +155,13 @@ class _UploadPageState extends State<_UploadPage> {
     }
   }
 
+  /// The picker defaults to the model of the ATM. A terminal is often another
+  /// model than the ATM it came from, so use the terminal's own model when known.
+  Map<String, dynamic> _pickerAtm() {
+    final tm = '${widget.partsFor?['model'] ?? ''}';
+    return tm.isEmpty ? _atm : {'atmVersion': tm};
+  }
+
   Future<void> _pickPart() async {
     if (_branchId == null) {
       _msg('ກະລຸນາເລືອກສາຂາກ່ອນ');
@@ -168,7 +175,7 @@ class _UploadPageState extends State<_UploadPage> {
                 terminalType: '${_term['typeName'] ?? ''}',
                 terminalTypeId: '${_term['typeId'] ?? ''}',
                 terminal: _term,
-                atm: _atm)));
+                atm: _pickerAtm())));
     if (row == null || mounted == false) return;
     final id = '${row['id'] ?? row['productId'] ?? ''}';
     if (id.isEmpty) return;
