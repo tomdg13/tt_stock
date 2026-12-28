@@ -720,6 +720,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(labelOf(_key),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         actions: [
+          if (_key == 'stock' && Api.can('BRANCH_STOCK'))
+            IconButton(
+              icon: const Icon(Icons.store_outlined),
+              tooltip: 'ສະຕັອກສາຂາ',
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const BranchStockPage())),
+            ),
           if (_key == 'issue' &&
               (Api.can('ATM_MANAGE') || Api.can('REPORT_VIEW')))
             IconButton(
@@ -1517,14 +1524,6 @@ class DashMenuScreen extends StatelessWidget {
             Colors.green,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const BudgetListPage()))),
-      if (Api.can(
-          'BRANCH_STOCK')) // admin only (Api.can is always true for role admin)
-        _DashMenuItem(
-            Icons.store_outlined,
-            'ສະຕັອກສາຂາ',
-            Colors.lightGreen,
-            () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const BranchStockPage()))),
       if (Api.can('TRANSFER_SEND') || Api.can('TRANSFER_RECEIVE'))
         _DashMenuItem(
             Icons.swap_horiz,
