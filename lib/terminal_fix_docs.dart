@@ -6,7 +6,7 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:file_picker/file_picker.dart';
 import 'api.dart';
-import 'product_images.dart' show productImageUrl;
+import 'product_images.dart' show productImageUrl, productPhotoUrl;
 import 'terminal_actions.dart' show ScanBarcodePage, PickProductPage;
 
 /// Bill / documents sent with a terminal to Head Office.
@@ -228,7 +228,8 @@ class _UploadPageState extends State<_UploadPage> {
     try {
       final d = await Api.get('/products/${Uri.encodeComponent(id)}/images');
       if (d is List && d.isNotEmpty && d.first is Map) {
-        final u = '${(d.first as Map)['url'] ?? ''}';
+        final m0 = Map<String, dynamic>.from(d.first as Map);
+        final u = productPhotoUrl(m0);
         if (mounted && u.isNotEmpty) setState(() => _img[id] = u);
       }
     } catch (e) {
@@ -250,6 +251,7 @@ class _UploadPageState extends State<_UploadPage> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.network(url,
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           width: 48,
           height: 48,
           fit: BoxFit.cover,
