@@ -181,6 +181,8 @@ class _UploadPageState extends State<_UploadPage> {
     if (id.isEmpty) return;
     setState(() {
       _names[id] = '${row['name'] ?? id}';
+      final u0 = '${row['imageUrl'] ?? ''}';
+      if (u0.isNotEmpty && u0 != 'null') _img[id] = u0;
       _qty[id] = (_qty[id] ?? 0) + 1;
     });
     _loadImg(id);
@@ -208,6 +210,8 @@ class _UploadPageState extends State<_UploadPage> {
         final p = await Api.get('/products/$id');
         setState(() {
           _names[id] = p is Map ? '${p['name'] ?? id}' : id;
+          final u1 = p is Map ? '${p['imageUrl'] ?? ''}' : '';
+          if (u1.isNotEmpty && u1 != 'null') _img[id] = u1;
           _qty[id] = (_qty[id] ?? 0) + 1;
         });
         _loadImg(id);

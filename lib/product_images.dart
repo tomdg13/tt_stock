@@ -39,6 +39,14 @@ String productImageUrl(String v) {
   return '$base${v.startsWith('/') ? '' : '/'}$v';
 }
 
+/// URL of a product photo row: url/path/imageUrl, or a bare file name (filePath).
+String productPhotoUrl(Map<String, dynamic> m) {
+  final u = pick(m, ['url', 'path', 'imageUrl']);
+  if (u.isNotEmpty) return productImageUrl(u);
+  final f = pick(m, ['filePath', 'file_path', 'file']);
+  return f.isEmpty ? '' : productImageUrl('/uploads/products/$f');
+}
+
 class PendingImage {
   final String name, type;
   final Uint8List bytes;
@@ -99,8 +107,6 @@ class ProductImageStrip extends StatelessWidget {
         url,
         webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         fit: fit,
-        headers:
-            Api.token == null ? null : {'Authorization': 'Bearer ${Api.token}'},
         errorBuilder: (_, __, ___) =>
             const Center(child: Icon(Icons.broken_image_outlined)),
       );
@@ -115,7 +121,7 @@ class ProductImageStrip extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (c, i) {
           final url =
-              productImageUrl(pick(items[i], ['url', 'path', 'imageUrl']));
+              productPhotoUrl(items[i]);
           return GestureDetector(
             onTap: () => showDialog(
               context: c,
@@ -163,7 +169,7 @@ class _ProductImagesEditorState extends State<ProductImagesEditor> {
       });
 
   String _url(Map<String, dynamic> m) =>
-      productImageUrl(pick(m, ['url', 'path', 'imageUrl']));
+      productPhotoUrl(m);
 
   Future<void> _pick() async {
     final picked =
@@ -293,9 +299,6 @@ class _ProductImagesEditorState extends State<ProductImagesEditor> {
                       _url(m),
                       webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                       fit: BoxFit.cover,
-                      headers: Api.token == null
-                          ? null
-                          : {'Authorization': 'Bearer ${Api.token}'},
                       errorBuilder: (_, __, ___) => const Center(
                           child: Icon(Icons.broken_image_outlined)),
                     ),
@@ -357,7 +360,7 @@ class _ProductImagesPageState extends State<ProductImagesPage> {
       });
 
   String _url(Map<String, dynamic> m) =>
-      productImageUrl(pick(m, ['url', 'path', 'imageUrl']));
+      productPhotoUrl(m);
 
   Future<void> _add() async {
     final picked =
@@ -413,8 +416,6 @@ class _ProductImagesPageState extends State<ProductImagesPage> {
         url,
         webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         fit: fit,
-        headers:
-            Api.token == null ? null : {'Authorization': 'Bearer ${Api.token}'},
         errorBuilder: (_, __, ___) =>
             const Center(child: Icon(Icons.broken_image_outlined)),
         loadingBuilder: (c, w, p) => p == null
