@@ -312,7 +312,20 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'dash':
         return const DashMenuScreen();
       case 'stock':
-        return const StockScreen();
+        return Api.can('BRANCH_STOCK')
+            ? BranchStockPage(embedded: true, extra: [
+                IconButton(
+                  tooltip: 'ສະຕັອກທົ່ວໄປ',
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                              appBar: AppBar(title: const Text('ສະຕັອກ')),
+                              body: const StockScreen()))),
+                ),
+              ])
+            : const StockScreen();
       case 'recv':
         return const ReceiveHome();
       case 'issue':
@@ -720,13 +733,6 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(labelOf(_key),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         actions: [
-          if (_key == 'stock' && Api.can('BRANCH_STOCK'))
-            IconButton(
-              icon: const Icon(Icons.store_outlined),
-              tooltip: 'ສະຕັອກສາຂາ',
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const BranchStockPage())),
-            ),
           if (_key == 'issue' &&
               (Api.can('ATM_MANAGE') || Api.can('REPORT_VIEW')))
             IconButton(

@@ -68,7 +68,9 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
 }
 
 class BranchStockPage extends StatefulWidget {
-  const BranchStockPage({super.key});
+  final bool embedded; // true = ຢູ່ໃນແຖບຫຼັກ (ບໍ່ມີ AppBar ຂອງຕົນເອງ)
+  final List<Widget> extra; // ປຸ່ມເພີ່ມໃນແຖວເທິງ ເມື່ອ embedded
+  const BranchStockPage({this.embedded = false, this.extra = const [], super.key});
   @override
   State<BranchStockPage> createState() => _BranchStockPageState();
 }
@@ -113,11 +115,11 @@ class _BranchStockPageState extends State<BranchStockPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ສະຕັອກສາຂາ'), actions: [
+      appBar: widget.embedded ? null : AppBar(title: const Text('ສະຕັອກສາຂາ'), actions: [
         _viewToggle(() => setState(() => _asTable = !_asTable)),
         IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
       ]),
-      body: FutureBuilder(
+      body: _wrap(FutureBuilder(
         future: _f,
         builder: (c, s) {
           if (s.connectionState == ConnectionState.waiting) {
@@ -178,8 +180,27 @@ class _BranchStockPageState extends State<BranchStockPage> {
               ),
           ]);
         },
-      ),
+      )),
     );
+  }
+
+
+  Widget _wrap(Widget body) {
+    if (!widget.embedded) return body;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+        child: Row(children: [
+          Expanded(
+              child: Text('ສະຕັອກສາຂາ',
+                  style: Theme.of(context).textTheme.titleMedium)),
+          ...widget.extra,
+          _viewToggle(() => setState(() => _asTable = !_asTable)),
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ]),
+      ),
+      Expanded(child: body),
+    ]);
   }
 }
 
