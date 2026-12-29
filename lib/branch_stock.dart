@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'product_images.dart';
+import 'type_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -45,9 +46,10 @@ class _Item {
 }
 
 class _Branch {
-  _Branch(this.id, this.name);
+  _Branch(this.id, this.name, [this.image = '']);
   final String id;
   final String name;
+  final String image;
   final items = <String, _Item>{};
   double get total => items.values.fold(0.0, (a, i) => a + i.qty);
 }
@@ -59,7 +61,7 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
   for (final r in rows) {
     final bid = pick(r, ['branchId']);
     if (bid.isEmpty || _num(r['qty']) <= 0) continue;
-    final b = map.putIfAbsent(bid, () => _Branch(bid, pick(r, ['branchName'])));
+    final b = map.putIfAbsent(bid, () => _Branch(bid, pick(r, ['branchName']), pick(r, ['branchImage'])));
     final item = b.items.putIfAbsent(pick(r, ['productId']), () => _Item(r));
     final model = pick(r, ['modelName']);
     if (model.isNotEmpty) item.models.add(model);
@@ -169,7 +171,8 @@ class _BranchStockPageState extends State<BranchStockPage> {
             for (final b in branches)
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.store_outlined),
+                  leading: typeThumb(context, b.image,
+                      size: 44, icon: Icons.store_outlined, folder: 'branches'),
                   title: Text(b.name),
                   subtitle: Text('${b.items.length} ລາຍການ'),
                   trailing: Text(_fmt(b.total),

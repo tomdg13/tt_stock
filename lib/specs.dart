@@ -101,6 +101,7 @@ CrudSpec? crudSpec(String key) {
         path: '/branches',
         idOf: _id,
         writePerm: 'BRANCH_MANAGE',
+        typeImage: true,
         searchable: false,
         titleKeys: const ['name'],
         subKeys: const ['code'],
