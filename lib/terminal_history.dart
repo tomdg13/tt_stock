@@ -315,6 +315,8 @@ class _HistoryPageState extends State<HistoryPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             item('ໂຕທີ່ເລືອກ', row),
             const Divider(height: 1),
+            _swapBills(code),
+            const Divider(height: 1),
             _swapParts(code),
             const Divider(height: 1),
             if (other != null)
@@ -370,6 +372,60 @@ class _HistoryPageState extends State<HistoryPage> {
                   pick(l, ['userName']),
                 ].where((v) => v.isNotEmpty).join(' • ')),
               ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _swapBills(String code) {
+    final f = Api.get('/withdrawals');
+    return FutureBuilder<dynamic>(
+      future: f,
+      builder: (c, s) {
+        if (s.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (s.hasError) return ListTile(title: Text('${s.error}'));
+        final bills = asList(s.data)
+            .where((w) => pick(w, ['barcode']) == code)
+            .toList()
+          ..sort((a, b) =>
+              pick(b, ['createdAt']).compareTo(pick(a, ['createdAt'])));
+        if (bills.isEmpty) {
+          return const ListTile(
+              leading: Icon(Icons.receipt_long_outlined),
+              title: Text('ບໍ່ມີໃບເບີກຂອງ terminal ນີ້'));
+        }
+        return ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.3),
+          child: ListView(shrinkWrap: true, children: [
+            for (final w in bills) ...[
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(
+                    'ໃບເບີກ ${pick(w, ['withdrawNo', 'id'])} • ${pick(w, [
+                          'status'
+                        ])}',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => WithdrawBillListPage(
+                            barcode: code,
+                            highlightNo: pick(w, ['withdrawNo', 'id'])))),
+              ),
+              for (final i in asList(w['items']))
+                ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.only(left: 56, right: 16),
+                  title: Text(pick(i, ['productName', 'name', 'productId'])),
+                  trailing: Text('× ${pick(i, ['qty', 'quantity'])}'),
+                ),
+            ],
           ]),
         );
       },
