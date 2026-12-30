@@ -312,39 +312,18 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   Widget _groupTable(List<_Item> items) {
     final p = pal(context);
     final searching = _q.trim().isNotEmpty;
-    final groups = <String, List<_Item>>{};
-    final titles = <String, String>{};
-    final fulls = <String, _Item>{};
-    for (final i in items) {
-      var key = pick(i.row, ['parentProductId']);
-      var title = pick(i.row, ['parentName']);
-      final isFull = key.isEmpty && pick(i.row, ['partType']) == 'FULL';
-      if (isFull) {
-        key = i.id;
-        title = i.name;
-      }
-      final subs = groups.putIfAbsent(key, () => []);
-      if (isFull) {
-        fulls[key] = i;
-      } else {
-        subs.add(i);
-      }
-      if (title.isNotEmpty) titles[key] = title;
-    }
-    String titleOf(String k) =>
-        k.isEmpty ? 'ບໍ່ໄດ້ຜູກກັບເຄື່ອງໃຫຍ່' : titles[k] ?? k;
-    final keys = groups.keys.toList()
-      ..sort((a, b) {
-        if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
-        return titleOf(a).compareTo(titleOf(b));
-      });
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+    bool isOpen(String k) => searching || _openGroups.contains(k);
+    bool isFull(_Item i) =>
+        pick(i.row, ['parentProductId']).isEmpty &&
+        pick(i.row, ['partType']) == 'FULL';
     Widget num(String s, TextStyle? style) => SizedBox(
         width: 70, child: Text(s, textAlign: TextAlign.right, style: style));
-    Widget line(Widget lead, Widget img, Widget name, String bin, String full,
-            String sub, String total,
+    Widget line(int depth, Widget lead, Widget img, Widget name, String bin,
+            String full, String sub, String total,
             [TextStyle? style]) =>
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: EdgeInsets.fromLTRB(12 + depth * 24.0, 6, 12, 6),
           child: Row(children: [
             SizedBox(width: 36, child: lead),
             SizedBox(
@@ -357,64 +336,113 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             num(total, style),
           ]),
         );
-    const bold = TextStyle(fontWeight: FontWeight.bold);
+    Widget head(String key, int depth, Widget img, String title, String bin,
+        Iterable<_Item> list) {
+      var full = 0.0, sub = 0.0;
+      for (final i in list) {
+        if (isFull(i)) {
+          full += i.qty;
+        } else {
+          sub += i.qty;
+        }
+      }
+      return InkWell(
+        onTap: () => setState(() => _openGroups.contains(key)
+            ? _openGroups.remove(key)
+            : _openGroups.add(key)),
+        child: line(
+            depth,
+            Icon(isOpen(key) ? Icons.expand_less : Icons.expand_more),
+            img,
+            Text(title, style: bold),
+            bin,
+            _fmt(full),
+            _fmt(sub),
+            _fmt(full + sub),
+            bold),
+      );
+    }
+
+    final tree = <String, Map<String, List<_Item>>>{};
+    for (final i in items) {
+      var brand = pick(i.row, ['brandName']);
+      if (brand.isEmpty) brand = 'ບໍ່ລະບຸ Brand';
+      for (final m in i.models.isEmpty ? ['ບໍ່ລະບຸຮຸ່ນ'] : i.models) {
+        tree.putIfAbsent(brand, () => {}).putIfAbsent(m, () => []).add(i);
+      }
+    }
+    final rows = <Widget>[];
+    for (final brand in tree.keys.toList()..sort()) {
+      final models = tree[brand]!;
+      final bk = 'b:$brand';
+      rows.add(head(bk, 0, const Icon(Icons.business_outlined), brand, '',
+          {for (final l in models.values) ...l}));
+      rows.add(Divider(height: 1, color: p.bd));
+      if (!isOpen(bk)) continue;
+      for (final model in models.keys.toList()..sort()) {
+        final mk = 'm:$brand|$model';
+        rows.add(head(mk, 1, const Icon(Icons.atm), model, '', models[model]!));
+        if (!isOpen(mk)) continue;
+        final groups = <String, List<_Item>>{};
+        final titles = <String, String>{};
+        for (final i in models[model]!) {
+          final key = isFull(i) ? i.id : pick(i.row, ['parentProductId']);
+          final title = isFull(i) ? i.name : pick(i.row, ['parentName']);
+          groups.putIfAbsent(key, () => []).add(i);
+          if (title.isNotEmpty) titles[key] = title;
+        }
+        String titleOf(String k) =>
+            k.isEmpty ? 'ບໍ່ໄດ້ຜູກກັບເຄື່ອງໃຫຍ່' : titles[k] ?? k;
+        final keys = groups.keys.toList()
+          ..sort((a, b) {
+            if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+            return titleOf(a).compareTo(titleOf(b));
+          });
+        for (final k in keys) {
+          final list = groups[k]!;
+          final subs = list.where((i) => !isFull(i)).toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
+          final fulls = list.where(isFull).toList();
+          final gk = 'g:$brand|$model|$k';
+          rows.add(head(
+              gk,
+              2,
+              k.isEmpty ? const SizedBox() : _thumb(k),
+              '${titleOf(k)} (${subs.length})',
+              fulls.isEmpty ? '' : fulls.first.bin,
+              list));
+          if (!isOpen(gk)) continue;
+          for (final i in subs) {
+            rows.add(InkWell(
+              onTap: () => _showUnits(i),
+              child: line(
+                  3,
+                  const SizedBox(),
+                  _thumb(i.id),
+                  Text(i.name),
+                  i.bin,
+                  '',
+                  '${_fmt(i.qty)} ${i.unit}',
+                  '',
+                  i.low ? TextStyle(color: p.bad) : null),
+            ));
+          }
+        }
+      }
+    }
     return Column(children: [
       line(
+          0,
           const SizedBox(),
           const Text('ຮູບ', style: bold),
-          const Text('ຊື່ອາໄຫຼ່', style: bold),
+          const Text('Brand / Model / ອາໄຫຼ່', style: bold),
           'ບ່ອນເກັບ',
           'ເຕັມ',
           'ຍ່ອຍ',
           'ລວມ',
           bold),
       Divider(height: 1, color: p.bd),
-      Expanded(
-        child: ListView(children: [
-          for (final k in keys) ...[
-            () {
-              final full = fulls[k];
-              final subs = groups[k]!;
-              final fullQty = full?.qty ?? 0;
-              final subQty = subs.fold(0.0, (s, i) => s + i.qty);
-              return InkWell(
-                onTap: () => setState(() => _openGroups.contains(k)
-                    ? _openGroups.remove(k)
-                    : _openGroups.add(k)),
-                child: line(
-                    Icon(searching || _openGroups.contains(k)
-                        ? Icons.expand_less
-                        : Icons.expand_more),
-                    k.isEmpty ? const SizedBox() : _thumb(k),
-                    Text('${titleOf(k)} (${subs.length})', style: bold),
-                    full?.bin ?? '',
-                    _fmt(fullQty),
-                    _fmt(subQty),
-                    _fmt(fullQty + subQty),
-                    bold),
-              );
-            }(),
-            if (searching || _openGroups.contains(k))
-              for (final i
-                  in groups[k]!..sort((a, b) => a.name.compareTo(b.name)))
-                InkWell(
-                  onTap: () => _showUnits(i),
-                  child: line(
-                      const SizedBox(),
-                      _thumb(i.id),
-                      Padding(
-                          padding: const EdgeInsets.only(left: 24),
-                          child: Text(i.name)),
-                      i.bin,
-                      '',
-                      '${_fmt(i.qty)} ${i.unit}',
-                      '',
-                      i.low ? TextStyle(color: p.bad) : null),
-                ),
-            Divider(height: 1, color: p.bd),
-          ],
-        ]),
-      ),
+      Expanded(child: ListView(children: rows)),
     ]);
   }
 
