@@ -545,6 +545,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
+    final pos = Api.get('/stock/product-pos?productId=${item.id}');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -558,6 +559,44 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             subtitle: Text('ໃນສະຕັອກ ${_fmt(item.qty)} ${item.unit}'),
           ),
           const Divider(height: 1),
+          FutureBuilder(
+            future: pos,
+            builder: (c, s) {
+              if (s.connectionState == ConnectionState.waiting) {
+                return const LinearProgressIndicator();
+              }
+              if (s.hasError) return ListTile(title: Text('${s.error}'));
+              final list = asList(s.data)
+                  .map((e) => Map<String, dynamic>.from(e as Map))
+                  .toList();
+              return Column(children: [
+                _heading('ຊື້ຈາກ PO (${list.length})'),
+                if (list.isEmpty)
+                  const ListTile(title: Text('ບໍ່ພົບການຮັບເຂົ້າຂອງອາໄຫຼ່ນີ້'))
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final r in list)
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.receipt_long_outlined),
+                          title: SelectableText(pick(r, ['poNo']).isEmpty
+                              ? 'ບໍ່ມີເລກ PO'
+                              : 'PO ${pick(r, ['poNo'])}'),
+                          subtitle: Text([
+                            pick(r, ['grnNo']),
+                            pick(r, ['receiptDate']),
+                            pick(r, ['branchName']),
+                          ].where((v) => v.isNotEmpty).join(' • ')),
+                          trailing: Text('${pick(r, ['qty'])} ${item.unit}'),
+                        ),
+                    ]),
+                  ),
+                const Divider(height: 1),
+              ]);
+            },
+          ),
           Expanded(
             child: future == null
                 ? const Center(child: Text('ບໍ່ມີສິດເບິ່ງຂໍ້ມູນ Terminal'))
