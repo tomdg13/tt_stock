@@ -305,7 +305,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
         trailing: Text(state),
       );
 
-  bool _grouped = false;
+  bool _grouped = true;
 
   Widget _groupTable(List<_Item> items) {
     final p = pal(context);
@@ -358,7 +358,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           for (final k in keys)
             ExpansionTile(
               key: PageStorageKey('group_$k'),
-              initiallyExpanded: true,
+              initiallyExpanded: false,
               title: Text('${titleOf(k)} (${groups[k]!.length})', style: bold),
               children: [
                 for (final (n, i) in (groups[k]!
