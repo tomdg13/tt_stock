@@ -33,6 +33,8 @@ Widget _table(List<DataColumn> columns, List<DataRow> rows) => LayoutBuilder(
       ),
     );
 
+final _modelImages = <String, String>{};
+
 class _Item {
   _Item(this.row);
   final Map<String, dynamic> row;
@@ -65,7 +67,11 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
         () => _Branch(bid, pick(r, ['branchName']), pick(r, ['branchImage'])));
     final item = b.items.putIfAbsent(pick(r, ['productId']), () => _Item(r));
     final model = pick(r, ['modelName']);
-    if (model.isNotEmpty) item.models.add(model);
+    if (model.isNotEmpty) {
+      item.models.add(model);
+      final img = pick(r, ['modelImage']);
+      if (img.isNotEmpty) _modelImages[model] = img;
+    }
   }
   return map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
 }
@@ -309,19 +315,29 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
 
   final _openGroups = <String>{};
 
+  bool _expandAll = false;
+
   Widget _groupTable(List<_Item> items) {
     final p = pal(context);
     final searching = _q.trim().isNotEmpty;
     const bold = TextStyle(fontWeight: FontWeight.bold);
-    bool isOpen(String k) => searching || _openGroups.contains(k);
+    bool isOpen(String k) =>
+        searching || (_expandAll != _openGroups.contains(k));
     bool isFull(_Item i) =>
         pick(i.row, ['parentProductId']).isEmpty &&
         pick(i.row, ['partType']) == 'FULL';
+    Widget pic(String file, String folder, IconData icon) => file.isEmpty
+        ? Icon(icon, size: 32, color: p.mut)
+        : typeThumb(context, file, size: 44, folder: folder);
+    Widget detail(_Item i) => IconButton(
+        tooltip: 'ເບິ່ງລາຍລະອຽດ',
+        icon: const Icon(Icons.info_outline),
+        onPressed: () => _showUnits(i));
     Widget num(String s, TextStyle? style) => SizedBox(
         width: 70, child: Text(s, textAlign: TextAlign.right, style: style));
     Widget line(int depth, Widget lead, Widget img, Widget name, String bin,
             String full, String sub, String total,
-            [TextStyle? style]) =>
+            [TextStyle? style, Widget? action]) =>
         Padding(
           padding: EdgeInsets.fromLTRB(12 + depth * 24.0, 6, 12, 6),
           child: Row(children: [
@@ -334,10 +350,12 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             num(full, style),
             num(sub, style),
             num(total, style),
+            SizedBox(width: 48, child: action),
           ]),
         );
     Widget head(String key, int depth, Widget img, String title, String bin,
-        Iterable<_Item> list) {
+        Iterable<_Item> list,
+        [Widget? action]) {
       var full = 0.0, sub = 0.0;
       for (final i in list) {
         if (isFull(i)) {
@@ -359,14 +377,18 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             _fmt(full),
             _fmt(sub),
             _fmt(full + sub),
-            bold),
+            bold,
+            action),
       );
     }
 
     final tree = <String, Map<String, List<_Item>>>{};
+    final brandPics = <String, String>{};
     for (final i in items) {
       var brand = pick(i.row, ['brandName']);
       if (brand.isEmpty) brand = 'ບໍ່ລະບຸ Brand';
+      final logo = pick(i.row, ['brandImage']);
+      if (logo.isNotEmpty) brandPics[brand] = logo;
       for (final m in i.models.isEmpty ? ['ບໍ່ລະບຸຮຸ່ນ'] : i.models) {
         tree.putIfAbsent(brand, () => {}).putIfAbsent(m, () => []).add(i);
       }
@@ -375,13 +397,24 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     for (final brand in tree.keys.toList()..sort()) {
       final models = tree[brand]!;
       final bk = 'b:$brand';
-      rows.add(head(bk, 0, const Icon(Icons.business_outlined), brand, '',
+      rows.add(head(
+          bk,
+          0,
+          pic(brandPics[brand] ?? '', 'brands', Icons.business_outlined),
+          brand,
+          '',
           {for (final l in models.values) ...l}));
       rows.add(Divider(height: 1, color: p.bd));
       if (!isOpen(bk)) continue;
       for (final model in models.keys.toList()..sort()) {
         final mk = 'm:$brand|$model';
-        rows.add(head(mk, 1, const Icon(Icons.atm), model, '', models[model]!));
+        rows.add(head(
+            mk,
+            1,
+            pic(_modelImages[model] ?? '', 'models', Icons.atm),
+            model,
+            '',
+            models[model]!));
         if (!isOpen(mk)) continue;
         final groups = <String, List<_Item>>{};
         final titles = <String, String>{};
@@ -410,7 +443,8 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
               k.isEmpty ? const SizedBox() : _thumb(k),
               '${titleOf(k)} (${subs.length})',
               fulls.isEmpty ? '' : fulls.first.bin,
-              list));
+              list,
+              fulls.isEmpty ? null : detail(fulls.first)));
           if (!isOpen(gk)) continue;
           for (final i in subs) {
             rows.add(InkWell(
@@ -424,13 +458,26 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                   '',
                   '${_fmt(i.qty)} ${i.unit}',
                   '',
-                  i.low ? TextStyle(color: p.bad) : null),
+                  i.low ? TextStyle(color: p.bad) : null,
+                  detail(i)),
             ));
           }
         }
       }
     }
+    Widget all(String label, IconData icon, bool value) => TextButton.icon(
+        icon: Icon(icon),
+        label: Text(label),
+        onPressed: () => setState(() {
+              _expandAll = value;
+              _openGroups.clear();
+            }));
     return Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        all('ເປີດທັງໝົດ', Icons.unfold_more, true),
+        all('ປິດທັງໝົດ', Icons.unfold_less, false),
+        const SizedBox(width: 12),
+      ]),
       line(
           0,
           const SizedBox(),
