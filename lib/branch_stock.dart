@@ -4,6 +4,7 @@ import 'api.dart';
 import 'crud.dart';
 import 'receive_home.dart';
 import 'terminal_history.dart';
+import 'withdraw_bill_list.dart';
 import 'specs.dart';
 import 'product_images.dart';
 import 'type_image.dart';
@@ -554,6 +555,51 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   Future<void> _openPo(String poNo, String productId) =>
       openPoByNo(context, poNo, highlightProductId: productId);
 
+  Future<void> _openAtmBill(String atm, String productId) async {
+    try {
+      final bills = asList(await Api.get('/withdrawals'))
+          .where((w) =>
+              pick(w, ['atmId']) == atm &&
+              asList(w['items'])
+                  .any((i) => pick(i, ['productId']) == productId))
+          .toList()
+        ..sort(
+            (a, b) => pick(b, ['createdAt']).compareTo(pick(a, ['createdAt'])));
+      if (!mounted) return;
+      if (bills.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('ຕູ້ນີ້ບໍ່ມີໃບເບີກຂອງອາໄຫຼ່ນີ້')));
+        await Navigator.push(context,
+            MaterialPageRoute(builder: (_) => HistoryPage(atmId: atm)));
+        return;
+      }
+      var w = bills.first;
+      if (bills.length > 1) {
+        final picked = await showDialog(
+            context: context,
+            builder: (c) => SimpleDialog(title: Text('ATM $atm'), children: [
+                  for (final b in bills)
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(c, b),
+                        child: Text(pick(b, ['withdrawNo', 'id']))),
+                ]));
+        if (picked == null || !mounted) return;
+        w = picked;
+      }
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => WithdrawBillListPage(
+                  barcode: pick(w, ['barcode']),
+                  highlightNo: pick(w, ['withdrawNo', 'id']))));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
@@ -640,11 +686,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                           leading: const Icon(Icons.atm),
                           onTap: pick(r, ['atmId']).isEmpty
                               ? null
-                              : () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => HistoryPage(
-                                          atmId: pick(r, ['atmId'])))),
+                              : () => _openAtmBill(pick(r, ['atmId']), item.id),
                           title: Text(pick(r, ['atmId']).isEmpty
                               ? 'ບໍ່ລະບຸຕູ້'
                               : 'ATM ${pick(r, ['atmId'])}'),
