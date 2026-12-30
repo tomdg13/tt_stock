@@ -627,6 +627,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
+    final findText = ValueNotifier('');
     final pos = Api.get('/stock/product-pos?productId=${item.id}');
     final atms = Api.get('/stock/product-atms?productId=${item.id}');
     showModalBottomSheet(
@@ -641,6 +642,16 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             title: Text(item.name),
             subtitle: Text('ໃນສະຕັອກ ${_fmt(item.qty)} ${item.unit}'),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: TextField(
+              onChanged: (v) => findText.value = v.trim().toLowerCase(),
+              decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'ຄົ້ນຫາ ATM ID / ສະຖານທີ່ / PO'),
+            ),
+          ),
           const Divider(height: 1),
           FutureBuilder(
             future: pos,
@@ -649,38 +660,53 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                 return const LinearProgressIndicator();
               }
               if (s.hasError) return ListTile(title: Text('${s.error}'));
-              final list = asList(s.data)
+              final all = asList(s.data)
                   .map((e) => Map<String, dynamic>.from(e as Map))
                   .toList();
-              return Column(children: [
-                _heading('ຊື້ຈາກ PO (${list.length})'),
-                if (list.isEmpty)
-                  const ListTile(title: Text('ບໍ່ພົບການຮັບເຂົ້າຂອງອາໄຫຼ່ນີ້'))
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 180),
-                    child: ListView(shrinkWrap: true, children: [
-                      for (final r in list)
-                        ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.receipt_long_outlined),
-                          onTap: pick(r, ['poNo']).isEmpty
-                              ? null
-                              : () => _openPo(pick(r, ['poNo']), item.id),
-                          title: Text(pick(r, ['poNo']).isEmpty
-                              ? 'ບໍ່ມີເລກ PO'
-                              : 'PO ${pick(r, ['poNo'])}'),
-                          subtitle: Text([
-                            pick(r, ['grnNo']),
-                            pick(r, ['receiptDate']),
-                            pick(r, ['branchName']),
-                          ].where((v) => v.isNotEmpty).join(' • ')),
-                          trailing: Text('${pick(r, ['qty'])} ${item.unit}'),
+              return ValueListenableBuilder<String>(
+                  valueListenable: findText,
+                  builder: (c, text, _) {
+                    final list = all
+                        .where((r) => [
+                              pick(r, ['poNo']),
+                              pick(r, ['grnNo']),
+                              pick(r, ['atmId']),
+                              pick(r, ['atmLocation']),
+                            ].join(' ').toLowerCase().contains(text))
+                        .toList();
+                    return Column(children: [
+                      _heading('ຊື້ຈາກ PO (${list.length})'),
+                      if (list.isEmpty)
+                        const ListTile(
+                            title: Text('ບໍ່ພົບການຮັບເຂົ້າຂອງອາໄຫຼ່ນີ້'))
+                      else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          child: ListView(shrinkWrap: true, children: [
+                            for (final r in list)
+                              ListTile(
+                                dense: true,
+                                leading:
+                                    const Icon(Icons.receipt_long_outlined),
+                                onTap: pick(r, ['poNo']).isEmpty
+                                    ? null
+                                    : () => _openPo(pick(r, ['poNo']), item.id),
+                                title: Text(pick(r, ['poNo']).isEmpty
+                                    ? 'ບໍ່ມີເລກ PO'
+                                    : 'PO ${pick(r, ['poNo'])}'),
+                                subtitle: Text([
+                                  pick(r, ['grnNo']),
+                                  pick(r, ['receiptDate']),
+                                  pick(r, ['branchName']),
+                                ].where((v) => v.isNotEmpty).join(' • ')),
+                                trailing:
+                                    Text('${pick(r, ['qty'])} ${item.unit}'),
+                              ),
+                          ]),
                         ),
-                    ]),
-                  ),
-                const Divider(height: 1),
-              ]);
+                      const Divider(height: 1),
+                    ]);
+                  });
             },
           ),
           FutureBuilder(
@@ -690,39 +716,52 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                 return const LinearProgressIndicator();
               }
               if (s.hasError) return ListTile(title: Text('${s.error}'));
-              final list = asList(s.data)
+              final all = asList(s.data)
                   .map((e) => Map<String, dynamic>.from(e as Map))
                   .toList();
-              final used = list.fold(0.0, (v, r) => v + _num(r['qty']));
-              return Column(children: [
-                _heading(
-                    'ໃຊ້ກັບຕູ້ ATM (${list.length} ຕູ້ • ລວມ ${_fmt(used)} ${item.unit})'),
-                if (list.isEmpty)
-                  const ListTile(title: Text('ຍັງບໍ່ມີບັນທຶກການໃຊ້'))
-                else
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(c).size.height * 0.18),
-                    child: ListView(shrinkWrap: true, children: [
-                      for (final r in list)
-                        ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.atm),
-                          onTap: () => _showAtmUse(pick(r, ['atmId']), item),
-                          title: Text(pick(r, ['atmId']).isEmpty
-                              ? 'ບໍ່ລະບຸຕູ້'
-                              : 'ATM ${pick(r, ['atmId'])}'),
-                          subtitle: Text([
-                            pick(r, ['atmLocation']),
-                            pick(r, ['lastDate']),
-                          ].where((v) => v.isNotEmpty).join(' • ')),
-                          trailing:
-                              Text('${_fmt(_num(r['qty']))} ${item.unit}'),
+              return ValueListenableBuilder<String>(
+                  valueListenable: findText,
+                  builder: (c, text, _) {
+                    final list = all
+                        .where((r) => [
+                              pick(r, ['poNo']),
+                              pick(r, ['grnNo']),
+                              pick(r, ['atmId']),
+                              pick(r, ['atmLocation']),
+                            ].join(' ').toLowerCase().contains(text))
+                        .toList();
+                    final used = list.fold(0.0, (v, r) => v + _num(r['qty']));
+                    return Column(children: [
+                      _heading(
+                          'ໃຊ້ກັບຕູ້ ATM (${list.length} ຕູ້ • ລວມ ${_fmt(used)} ${item.unit})'),
+                      if (list.isEmpty)
+                        const ListTile(title: Text('ຍັງບໍ່ມີບັນທຶກການໃຊ້'))
+                      else
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                              maxHeight: MediaQuery.of(c).size.height * 0.18),
+                          child: ListView(shrinkWrap: true, children: [
+                            for (final r in list)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.atm),
+                                onTap: () =>
+                                    _showAtmUse(pick(r, ['atmId']), item),
+                                title: Text(pick(r, ['atmId']).isEmpty
+                                    ? 'ບໍ່ລະບຸຕູ້'
+                                    : 'ATM ${pick(r, ['atmId'])}'),
+                                subtitle: Text([
+                                  pick(r, ['atmLocation']),
+                                  pick(r, ['lastDate']),
+                                ].where((v) => v.isNotEmpty).join(' • ')),
+                                trailing: Text(
+                                    '${_fmt(_num(r['qty']))} ${item.unit}'),
+                              ),
+                          ]),
                         ),
-                    ]),
-                  ),
-                const Divider(height: 1),
-              ]);
+                      const Divider(height: 1),
+                    ]);
+                  });
             },
           ),
           Expanded(
