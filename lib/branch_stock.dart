@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'crud.dart';
+import 'specs.dart';
 import 'product_images.dart';
 import 'type_image.dart';
 import 'theme.dart';
@@ -329,10 +331,18 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     Widget pic(String file, String folder, IconData icon) => file.isEmpty
         ? Icon(icon, size: 32, color: p.mut)
         : typeThumb(context, file, size: 44, folder: folder);
-    Widget detail(_Item i) => IconButton(
-        tooltip: 'ເບິ່ງລາຍລະອຽດ',
-        icon: const Icon(Icons.info_outline),
-        onPressed: () => _showUnits(i));
+    final canEdit = crudSpec('prod')?.canWrite ?? false;
+    Widget detail(_Item i) => Row(mainAxisSize: MainAxisSize.min, children: [
+          if (canEdit)
+            IconButton(
+                tooltip: 'ແກ້ໄຂ',
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                onPressed: () => _editProduct(i)),
+          IconButton(
+              tooltip: 'ເບິ່ງລາຍລະອຽດ',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => _showUnits(i)),
+        ]);
     Widget num(String s, TextStyle? style) => SizedBox(
         width: 70, child: Text(s, textAlign: TextAlign.right, style: style));
     Widget line(int depth, Widget lead, Widget img, Widget name, String bin,
@@ -350,7 +360,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
             num(full, style),
             num(sub, style),
             num(total, style),
-            SizedBox(width: 48, child: action),
+            SizedBox(width: 96, child: action),
           ]),
         );
     Widget head(String key, int depth, Widget img, String title, String bin,
@@ -493,6 +503,43 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
       Divider(height: 1, color: p.bd),
       Expanded(child: ListView(children: rows)),
     ]);
+  }
+
+  Future<void> _editProduct(_Item item) async {
+    final spec = crudSpec('prod');
+    if (spec == null) return;
+    Future<Map<String, dynamic>?> find() async {
+      for (final e in asList(await Api.get(spec.path))) {
+        final m = Map<String, dynamic>.from(e as Map);
+        if (pick(m, ['id', 'productId']) == item.id) return m;
+      }
+      return null;
+    }
+
+    void say(String s) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+    try {
+      final m = await find();
+      if (!mounted) return;
+      if (m == null) {
+        say('ບໍ່ພົບສິນຄ້ານີ້');
+        return;
+      }
+      final ok = await Navigator.push<bool>(
+          context, MaterialPageRoute(builder: (_) => CrudForm(spec, row: m)));
+      if (ok != true) return;
+      final fresh = await find();
+      if (!mounted || fresh == null) return;
+      setState(() {
+        final name = pick(fresh, ['name', 'productName']);
+        if (name.isNotEmpty) item.row['productName'] = name;
+        for (final k in ['unit', 'partType', 'parentProductId']) {
+          if (fresh.containsKey(k)) item.row[k] = fresh[k];
+        }
+      });
+    } catch (e) {
+      if (mounted) say('$e');
+    }
   }
 
   void _showUnits(_Item item) {
