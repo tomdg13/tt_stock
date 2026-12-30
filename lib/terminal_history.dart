@@ -293,6 +293,7 @@ class _HistoryPageState extends State<HistoryPage> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (c) {
         Widget item(String label, dynamic r) => ListTile(
               leading: typeThumb(c, pick(r, ['typeImage']), size: 44),
@@ -314,6 +315,8 @@ class _HistoryPageState extends State<HistoryPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             item('ໂຕທີ່ເລືອກ', row),
             const Divider(height: 1),
+            _swapParts(code),
+            const Divider(height: 1),
             if (other != null)
               item(out != null ? 'ໂຕທີ່ມາແທນ' : 'ໂຕທີ່ຖືກປ່ຽນອອກ', other)
             else
@@ -321,6 +324,52 @@ class _HistoryPageState extends State<HistoryPage> {
                   title: Text(out != null
                       ? 'ຍັງບໍ່ມີໂຕມາແທນ'
                       : 'ບໍ່ພົບໂຕທີ່ຖືກປ່ຽນອອກ')),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _swapParts(String code) {
+    final f = Api.get(
+        '/install/log?barcode=${Uri.encodeQueryComponent(code)}&limit=300');
+    return FutureBuilder<dynamic>(
+      future: f,
+      builder: (c, s) {
+        if (s.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (s.hasError) return ListTile(title: Text('${s.error}'));
+        final list = asList(s.data).where((l) {
+          final a = pick(l, ['action']).toUpperCase();
+          return a.startsWith('MA PART') ||
+              a.startsWith('INSTALL') ||
+              a.startsWith('REMOVE');
+        }).toList();
+        if (list.isEmpty) {
+          return const ListTile(
+              leading: Icon(Icons.build_outlined),
+              title: Text('ບໍ່ມີບັນທຶກອາໄຫຼ່ທີ່ໃຊ້ແປງ'));
+        }
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 200),
+          child: ListView(shrinkWrap: true, children: [
+            for (final l in list)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.build_outlined),
+                title: Text(
+                    _partTitle(pick(l, ['action']), pick(l, ['productName']))),
+                subtitle: Text([
+                  DateTime.tryParse(pick(l, ['logDate']))
+                          ?.toLocal()
+                          .toString()
+                          .substring(0, 16) ??
+                      '',
+                  pick(l, ['serialNo']),
+                  pick(l, ['userName']),
+                ].where((v) => v.isNotEmpty).join(' • ')),
+              ),
           ]),
         );
       },
