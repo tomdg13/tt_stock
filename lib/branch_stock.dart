@@ -555,49 +555,73 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
   Future<void> _openPo(String poNo, String productId) =>
       openPoByNo(context, poNo, highlightProductId: productId);
 
-  Future<void> _openAtmBill(String atm, String productId) async {
-    try {
-      final bills = asList(await Api.get('/withdrawals'))
-          .where((w) =>
-              pick(w, ['atmId']) == atm &&
-              asList(w['items'])
-                  .any((i) => pick(i, ['productId']) == productId))
-          .toList()
-        ..sort(
-            (a, b) => pick(b, ['createdAt']).compareTo(pick(a, ['createdAt'])));
-      if (!mounted) return;
-      if (bills.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('ຕູ້ນີ້ບໍ່ມີໃບເບີກຂອງອາໄຫຼ່ນີ້')));
-        await Navigator.push(context,
-            MaterialPageRoute(builder: (_) => HistoryPage(atmId: atm)));
-        return;
-      }
-      var w = bills.first;
-      if (bills.length > 1) {
-        final picked = await showDialog(
-            context: context,
-            builder: (c) => SimpleDialog(title: Text('ATM $atm'), children: [
-                  for (final b in bills)
-                    SimpleDialogOption(
-                        onPressed: () => Navigator.pop(c, b),
-                        child: Text(pick(b, ['withdrawNo', 'id']))),
-                ]));
-        if (picked == null || !mounted) return;
-        w = picked;
-      }
-      await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => WithdrawBillListPage(
-                  barcode: pick(w, ['barcode']),
-                  highlightNo: pick(w, ['withdrawNo', 'id']))));
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
-      }
-    }
+  void _showAtmUse(String atm, _Item item) {
+    final data = Future.wait<dynamic>([
+      Api.get('/stock/product-atm-uses?productId=${item.id}'
+          '&atmId=${Uri.encodeQueryComponent(atm)}'),
+      Api.get('/withdrawals'),
+    ]);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SizedBox(
+        height: MediaQuery.of(c).size.height * 0.7,
+        child: FutureBuilder<List<dynamic>>(
+          future: data,
+          builder: (c, s) {
+            if (s.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (s.hasError) return Center(child: Text('${s.error}'));
+            final uses = asList(s.data![0]);
+            final bills = asList(s.data![1])
+                .where((w) =>
+                    atm.isNotEmpty &&
+                    pick(w, ['atmId']) == atm &&
+                    asList(w['items'])
+                        .any((i) => pick(i, ['productId']) == item.id))
+                .toList();
+            return ListView(children: [
+              ListTile(
+                leading: _thumb(item.id),
+                title: Text(item.name),
+                subtitle: Text(atm.isEmpty ? 'ບໍ່ລະບຸຕູ້' : 'ATM $atm'),
+              ),
+              const Divider(height: 1),
+              _heading('ບັນທຶກການໃຊ້ (${uses.length})'),
+              for (final u in uses)
+                ListTile(
+                  leading: const Icon(Icons.build_outlined),
+                  title: Text(pick(u, ['terminalBarcode']).isEmpty
+                      ? 'ບໍ່ລະບຸ terminal'
+                      : pick(u, ['terminalBarcode'])),
+                  subtitle: Text([
+                    pick(u, ['useDate']),
+                    if (pick(u, ['poNo']).isNotEmpty) 'PO ${pick(u, ['poNo'])}',
+                  ].join(' • ')),
+                  trailing: Text('${_fmt(_num(u['qty']))} ${item.unit}'),
+                ),
+              _heading('ໃບເບີກ (${bills.length})'),
+              if (bills.isEmpty) const ListTile(title: Text('ບໍ່ມີໃບເບີກ')),
+              for (final w in bills)
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(pick(w, ['withdrawNo', 'id'])),
+                  subtitle: Text(pick(w, ['barcode'])),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => WithdrawBillListPage(
+                              barcode: pick(w, ['barcode']),
+                              highlightNo: pick(w, ['withdrawNo', 'id'])))),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
   }
 
   void _showUnits(_Item item) {
@@ -684,9 +708,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.atm),
-                          onTap: pick(r, ['atmId']).isEmpty
-                              ? null
-                              : () => _openAtmBill(pick(r, ['atmId']), item.id),
+                          onTap: () => _showAtmUse(pick(r, ['atmId']), item),
                           title: Text(pick(r, ['atmId']).isEmpty
                               ? 'ບໍ່ລະບຸຕູ້'
                               : 'ATM ${pick(r, ['atmId'])}'),
