@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'crud.dart';
+import 'purchase_orders.dart';
 import 'specs.dart';
 import 'product_images.dart';
 import 'type_image.dart';
@@ -542,6 +543,27 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     }
   }
 
+  Future<void> _openPo(String poNo) async {
+    void say(String s) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+    try {
+      final data =
+          await Api.get('/purchase-orders?q=${Uri.encodeQueryComponent(poNo)}');
+      if (!mounted) return;
+      for (final e in asList(data)) {
+        final m = Map<String, dynamic>.from(e as Map);
+        if (pick(m, ['poNo']) == poNo) {
+          await Navigator.push(
+              context, MaterialPageRoute(builder: (_) => PoFormPage(row: m)));
+          return;
+        }
+      }
+      say('ບໍ່ພົບ PO $poNo ໃນລາຍການ PO');
+    } catch (e) {
+      if (mounted) say('$e');
+    }
+  }
+
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
@@ -581,7 +603,10 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.receipt_long_outlined),
-                          title: SelectableText(pick(r, ['poNo']).isEmpty
+                          onTap: pick(r, ['poNo']).isEmpty
+                              ? null
+                              : () => _openPo(pick(r, ['poNo'])),
+                          title: Text(pick(r, ['poNo']).isEmpty
                               ? 'ບໍ່ມີເລກ PO'
                               : 'PO ${pick(r, ['poNo'])}'),
                           subtitle: Text([
