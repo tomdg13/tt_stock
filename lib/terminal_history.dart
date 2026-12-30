@@ -263,6 +263,70 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  void _showSwap(dynamic row) {
+    final code = pick(row, ['tidBarcode']);
+    final kind = code.split('-').first;
+    DateTime? at(dynamic r, String k) => DateTime.tryParse(pick(r, [k]));
+    String day(dynamic r, String k) {
+      final v = at(r, k);
+      return v == null ? '-' : v.toLocal().toString().substring(0, 16);
+    }
+
+    final out = at(row, 'dateOut');
+    final into = at(row, 'dateIn');
+    const slack = Duration(hours: 1);
+    final found = _stays.where((r) {
+      final other = pick(r, ['tidBarcode']);
+      if (other == code || other.split('-').first != kind) return false;
+      if (out != null) {
+        final i = at(r, 'dateIn');
+        return i != null && !i.isBefore(out.subtract(slack));
+      }
+      final o = at(r, 'dateOut');
+      return o != null && into != null && !o.isAfter(into.add(slack));
+    }).toList()
+      ..sort((x, y) => out != null
+          ? pick(x, ['dateIn']).compareTo(pick(y, ['dateIn']))
+          : pick(y, ['dateOut']).compareTo(pick(x, ['dateOut'])));
+    final other = found.isEmpty ? null : found.first;
+
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (c) {
+        Widget item(String label, dynamic r) => ListTile(
+              leading: typeThumb(c, pick(r, ['typeImage']), size: 44),
+              title: Text('$label: ${pick(r, ['tidBarcode'])}',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle:
+                  Text('ເຂົ້າ ${day(r, 'dateIn')} • ອອກ ${day(r, 'dateOut')}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            HistoryPage(barcode: pick(r, ['tidBarcode']))));
+              },
+            );
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            item('ໂຕທີ່ເລືອກ', row),
+            const Divider(height: 1),
+            if (other != null)
+              item(out != null ? 'ໂຕທີ່ມາແທນ' : 'ໂຕທີ່ຖືກປ່ຽນອອກ', other)
+            else
+              ListTile(
+                  title: Text(out != null
+                      ? 'ຍັງບໍ່ມີໂຕມາແທນ'
+                      : 'ບໍ່ພົບໂຕທີ່ຖືກປ່ຽນອອກ')),
+          ]),
+        );
+      },
+    );
+  }
+
   Widget _stayTable() {
     String d(String s) {
       final v = DateTime.tryParse(s);
@@ -284,6 +348,7 @@ class _HistoryPageState extends State<HistoryPage> {
           columnSpacing: 24,
           dataRowMinHeight: 52,
           dataRowMaxHeight: 56,
+          showCheckboxColumn: false,
           horizontalMargin: 10,
           columns: const [
             DataColumn(label: Text('Terminal', style: hs)),
@@ -293,7 +358,7 @@ class _HistoryPageState extends State<HistoryPage> {
           ],
           rows: [
             for (final r in rows)
-              DataRow(cells: [
+              DataRow(onSelectChanged: (_) => _showSwap(r), cells: [
                 DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                   typeThumb(context, pick(r, ['typeImage']), size: 40),
                   const SizedBox(width: 8),
