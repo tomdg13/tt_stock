@@ -526,6 +526,95 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  void _showCycle(_Cycle r) {
+    final data = Future.wait<dynamic>([
+      Api.get('/withdrawals'),
+      Api.get(
+          '/install/log?barcode=${Uri.encodeQueryComponent(_id)}&limit=300'),
+    ]);
+    final nos = r.bills.map((e) => e.bill).toSet();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SizedBox(
+        height: MediaQuery.of(c).size.height * 0.7,
+        child: FutureBuilder<List<dynamic>>(
+          future: data,
+          builder: (c, s) {
+            if (s.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (s.hasError) return Center(child: Text('${s.error}'));
+            final bills = asList(s.data![0])
+                .where((w) =>
+                    pick(w, ['barcode']) == _id &&
+                    (pick(w, ['atmId']) == r.atm ||
+                        nos.contains(pick(w, ['withdrawNo', 'id']))))
+                .toList();
+            final parts = asList(s.data![1]).where((l) {
+              final a = pick(l, ['action']).toUpperCase();
+              return pick(l, ['atmId']) == r.atm &&
+                  (a.startsWith('MA PART') ||
+                      a.startsWith('INSTALL') ||
+                      a.startsWith('REMOVE'));
+            }).toList();
+            const bold = TextStyle(fontWeight: FontWeight.bold);
+            return ListView(children: [
+              ListTile(
+                leading: const Icon(Icons.atm),
+                title: Text('$_id • ATM ${r.atm}', style: bold),
+                subtitle: Text(_atmLoc[r.atm] ?? r.loc),
+              ),
+              const Divider(height: 1),
+              if (bills.isEmpty)
+                const ListTile(
+                    leading: Icon(Icons.receipt_long_outlined),
+                    title: Text('ບໍ່ມີໃບເບີກ')),
+              for (final w in bills) ...[
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(
+                      'ໃບເບີກ ${pick(w, ['withdrawNo', 'id'])} • ${pick(w, [
+                            'status'
+                          ])}',
+                      style: bold),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => WithdrawBillListPage(
+                              barcode: _id,
+                              highlightNo: pick(w, ['withdrawNo', 'id'])))),
+                ),
+                for (final x in asList(w['items']))
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.only(left: 56, right: 16),
+                    title: Text(pick(x, ['productName', 'productId'])),
+                    trailing: Text('× ${pick(x, ['qty'])}'),
+                  ),
+              ],
+              const Divider(height: 1),
+              if (parts.isEmpty)
+                const ListTile(
+                    leading: Icon(Icons.build_outlined),
+                    title: Text('ບໍ່ມີບັນທຶກອາໄຫຼ່')),
+              for (final l in parts)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.build_outlined),
+                  title: Text(_partTitle(
+                      pick(l, ['action']), pick(l, ['productName']))),
+                  subtitle: Text(pick(l, ['serialNo'])),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _cycleTable(List<_Cycle> rows) {
     String d(DateTime? v) {
       if (v == null) return '-';
@@ -546,6 +635,7 @@ class _HistoryPageState extends State<HistoryPage> {
           columnSpacing: 12,
           horizontalMargin: 10,
           headingRowHeight: 40,
+          showCheckboxColumn: false,
           dataRowMinHeight: 40,
           dataRowMaxHeight: 56,
           columns: [
@@ -561,7 +651,7 @@ class _HistoryPageState extends State<HistoryPage> {
           rows: [
             for (final r in rows)
               for (var i = 0; i < (r.bills.isEmpty ? 1 : r.bills.length); i++)
-                DataRow(cells: [
+                DataRow(onSelectChanged: (_) => _showCycle(r), cells: [
                   DataCell(Text(r.atm.isEmpty ? '-' : r.atm, style: cs)),
                   DataCell(ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
