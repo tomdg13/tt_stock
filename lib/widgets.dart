@@ -347,7 +347,7 @@ class _ListPageState extends State<ListPage> {
                         context,
                         pick(m, ['imageFile']).isEmpty
                             ? ''
-                            : '/uploads/${widget.path.contains('models') ? 'models' : widget.path.contains('brands') ? 'brands' : widget.path.contains('users') ? 'users' : 'terminal-types'}/${pick(m, [
+                            : '/uploads/${widget.path.contains('branches') ? 'branches' : widget.path.contains('models') ? 'models' : widget.path.contains('brands') ? 'brands' : widget.path.contains('users') ? 'users' : 'terminal-types'}/${pick(m, [
                                     'imageFile'
                                   ])}')
                     : m.containsKey('typeImage')
