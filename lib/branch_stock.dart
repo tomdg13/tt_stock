@@ -365,6 +365,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
         }
       }
       return InkWell(
+        key: ValueKey(key),
         onTap: () => setState(() => _openGroups.contains(key)
             ? _openGroups.remove(key)
             : _openGroups.add(key)),
@@ -448,6 +449,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           if (!isOpen(gk)) continue;
           for (final i in subs) {
             rows.add(InkWell(
+              key: ValueKey('i:$brand|$model|$k|${i.id}'),
               onTap: () => _showUnits(i),
               child: line(
                   3,
