@@ -307,18 +307,28 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
 
   bool _grouped = true;
 
+  final _openGroups = <String>{};
+
   Widget _groupTable(List<_Item> items) {
     final p = pal(context);
+    final searching = _q.trim().isNotEmpty;
     final groups = <String, List<_Item>>{};
     final titles = <String, String>{};
+    final fulls = <String, _Item>{};
     for (final i in items) {
       var key = pick(i.row, ['parentProductId']);
       var title = pick(i.row, ['parentName']);
-      if (key.isEmpty && pick(i.row, ['partType']) == 'FULL') {
+      final isFull = key.isEmpty && pick(i.row, ['partType']) == 'FULL';
+      if (isFull) {
         key = i.id;
         title = i.name;
       }
-      groups.putIfAbsent(key, () => []).add(i);
+      final subs = groups.putIfAbsent(key, () => []);
+      if (isFull) {
+        fulls[key] = i;
+      } else {
+        subs.add(i);
+      }
       if (title.isNotEmpty) titles[key] = title;
     }
     String titleOf(String k) =>
@@ -328,63 +338,81 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
         if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
         return titleOf(a).compareTo(titleOf(b));
       });
-    Widget line(List<Widget> c) => Padding(
+    Widget num(String s, TextStyle? style) => SizedBox(
+        width: 70, child: Text(s, textAlign: TextAlign.right, style: style));
+    Widget line(Widget lead, Widget img, Widget name, String bin, String full,
+            String sub, String total,
+            [TextStyle? style]) =>
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(children: [
-            SizedBox(width: 40, child: c[0]),
-            SizedBox(width: 60, child: c[1]),
-            Expanded(flex: 5, child: c[2]),
-            Expanded(flex: 2, child: c[3]),
+            SizedBox(width: 36, child: lead),
             SizedBox(
-                width: 70,
-                child: Align(alignment: Alignment.centerRight, child: c[4])),
-            const SizedBox(width: 12),
-            SizedBox(width: 60, child: c[5]),
+                width: 60,
+                child: Align(alignment: Alignment.centerLeft, child: img)),
+            Expanded(flex: 5, child: name),
+            Expanded(child: Text(bin, style: style)),
+            num(full, style),
+            num(sub, style),
+            num(total, style),
           ]),
         );
     const bold = TextStyle(fontWeight: FontWeight.bold);
     return Column(children: [
-      line(const [
-        Text('#', style: bold),
-        Text('ຮູບ', style: bold),
-        Text('ຊື່ອາໄຫຼ່', style: bold),
-        Text('ບ່ອນເກັບ', style: bold),
-        Text('ຈຳນວນ', style: bold),
-        Text('ຫົວໜ່ວຍ', style: bold),
-      ]),
+      line(
+          const SizedBox(),
+          const Text('ຮູບ', style: bold),
+          const Text('ຊື່ອາໄຫຼ່', style: bold),
+          'ບ່ອນເກັບ',
+          'ເຕັມ',
+          'ຍ່ອຍ',
+          'ລວມ',
+          bold),
       Divider(height: 1, color: p.bd),
       Expanded(
         child: ListView(children: [
-          for (final k in keys)
-            ExpansionTile(
-              key: PageStorageKey('group_$k'),
-              initiallyExpanded: false,
-              title: Text('${titleOf(k)} (${groups[k]!.length})', style: bold),
-              children: [
-                for (final (n, i) in (groups[k]!
-                      ..sort((a, b) => a.id == k
-                          ? -1
-                          : b.id == k
-                              ? 1
-                              : a.name.compareTo(b.name)))
-                    .indexed)
-                  InkWell(
-                    onTap: () => _showUnits(i),
-                    child: line([
-                      Text('${n + 1}'),
-                      Align(
-                          alignment: Alignment.centerLeft, child: _thumb(i.id)),
-                      Text(i.name),
-                      Text(i.bin),
-                      Text(_fmt(i.qty),
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: i.low ? p.bad : null)),
-                      Text(i.unit),
-                    ]),
-                  ),
-              ],
-            ),
+          for (final k in keys) ...[
+            () {
+              final full = fulls[k];
+              final subs = groups[k]!;
+              final fullQty = full?.qty ?? 0;
+              final subQty = subs.fold(0.0, (s, i) => s + i.qty);
+              return InkWell(
+                onTap: () => setState(() => _openGroups.contains(k)
+                    ? _openGroups.remove(k)
+                    : _openGroups.add(k)),
+                child: line(
+                    Icon(searching || _openGroups.contains(k)
+                        ? Icons.expand_less
+                        : Icons.expand_more),
+                    k.isEmpty ? const SizedBox() : _thumb(k),
+                    Text('${titleOf(k)} (${subs.length})', style: bold),
+                    full?.bin ?? '',
+                    _fmt(fullQty),
+                    _fmt(subQty),
+                    _fmt(fullQty + subQty),
+                    bold),
+              );
+            }(),
+            if (searching || _openGroups.contains(k))
+              for (final i
+                  in groups[k]!..sort((a, b) => a.name.compareTo(b.name)))
+                InkWell(
+                  onTap: () => _showUnits(i),
+                  child: line(
+                      const SizedBox(),
+                      _thumb(i.id),
+                      Padding(
+                          padding: const EdgeInsets.only(left: 24),
+                          child: Text(i.name)),
+                      i.bin,
+                      '',
+                      '${_fmt(i.qty)} ${i.unit}',
+                      '',
+                      i.low ? TextStyle(color: p.bad) : null),
+                ),
+            Divider(height: 1, color: p.bd),
+          ],
         ]),
       ),
     ]);
