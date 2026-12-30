@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'crud.dart';
 import 'receive_home.dart';
+import 'terminal_history.dart';
 import 'specs.dart';
 import 'product_images.dart';
 import 'type_image.dart';
@@ -312,6 +313,13 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           pick(u, ['atmLocation']),
         ].where((v) => v.isNotEmpty).join(' • ')),
         trailing: Text(state),
+        onTap: pick(u, ['barcode']).isEmpty
+            ? null
+            : () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) =>
+                        HistoryPage(barcode: pick(u, ['barcode'])))),
       );
 
   bool _grouped = true;
@@ -630,7 +638,16 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.atm),
-                          title: Text('ATM ${pick(r, ['atmId'])}'),
+                          onTap: pick(r, ['atmId']).isEmpty
+                              ? null
+                              : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => HistoryPage(
+                                          atmId: pick(r, ['atmId'])))),
+                          title: Text(pick(r, ['atmId']).isEmpty
+                              ? 'ບໍ່ລະບຸຕູ້'
+                              : 'ATM ${pick(r, ['atmId'])}'),
                           subtitle: Text([
                             pick(r, ['atmLocation']),
                             pick(r, ['lastDate']),
