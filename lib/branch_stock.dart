@@ -624,10 +624,61 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
     );
   }
 
+  Widget _billList(
+          _Item item, Future<dynamic> bills, ValueNotifier<String> find) =>
+      FutureBuilder<dynamic>(
+        future: bills,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const LinearProgressIndicator();
+          }
+          if (s.hasError) return ListTile(title: Text('${s.error}'));
+          return ValueListenableBuilder<String>(
+            valueListenable: find,
+            builder: (c, text, _) {
+              final rows = <Widget>[];
+              for (final w in asList(s.data)) {
+                final lines = asList(w['items'])
+                    .where((i) => pick(i, ['productId']) == item.id)
+                    .toList();
+                if (lines.isEmpty) continue;
+                final no = pick(w, ['withdrawNo', 'id']);
+                final atm = pick(w, ['atmId']);
+                final code = pick(w, ['barcode']);
+                if (!'$no $atm $code'.toLowerCase().contains(text)) continue;
+                final qty = lines.fold(0.0, (v, i) => v + _num(i['qty']));
+                rows.add(ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text('$no • ATM ${atm.isEmpty ? '-' : atm}'),
+                  subtitle: Text([
+                    code,
+                    pick(w, ['status'])
+                  ].where((v) => v.isNotEmpty).join(' • ')),
+                  trailing: Text('${_fmt(qty)} ${item.unit}'),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => WithdrawBillListPage(
+                              barcode: code, highlightNo: no))),
+                ));
+              }
+              return Column(children: [
+                _heading('ໃບເບີກທີ່ມີອາໄຫຼ່ນີ້ (${rows.length})'),
+                if (rows.isEmpty) const ListTile(title: Text('ບໍ່ມີໃບເບີກ')),
+                ...rows,
+                const Divider(height: 1),
+              ]);
+            },
+          );
+        },
+      );
+
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
     final findText = ValueNotifier('');
+    final bills = Api.get('/withdrawals');
     final pos = Api.get('/stock/product-pos?productId=${item.id}');
     final atms = Api.get('/stock/product-atms?productId=${item.id}');
     showModalBottomSheet(
@@ -779,6 +830,7 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                       }
                       final (type, sent, repair) = data;
                       return ListView(children: [
+                        _billList(item, bills, findText),
                         _heading('ສົ່ງຈາກ HQ: $type (${sent.length})'),
                         if (sent.isEmpty)
                           const ListTile(
