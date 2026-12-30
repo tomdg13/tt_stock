@@ -31,11 +31,54 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   late Future<List<_Ev>> _f = _load();
   late String _filter = widget.initialFilter;
-  bool _asTable = true; String _stFilter = ''; List<Map<String, dynamic>> _stays = [];
+  bool _asTable = true;
+  String _stFilter = '';
+  List<Map<String, dynamic>> _stays = [];
   final Map<String, String> _atmLoc = {};
 
   bool get _byAtm => widget.atmId != null;
   String get _id => (_byAtm ? widget.atmId : widget.barcode) ?? '';
+  late final Future<dynamic> _now = Api.get('/terminals?limit=5000');
+
+  Widget _currentAtm() => FutureBuilder<dynamic>(
+        future: _now,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const LinearProgressIndicator();
+          }
+          if (s.hasError) return Text('${s.error}');
+          var state = '', atm = '', since = '';
+          for (final e in asList(s.data)) {
+            final m = Map<String, dynamic>.from(e as Map);
+            if (pick(m, ['barcode']) == _id) {
+              state = pick(m, ['state']);
+              atm = pick(m, ['atmId']);
+              final d = DateTime.tryParse(pick(m, ['stateSince']))?.toLocal();
+              if (d != null) since = d.toString().substring(0, 10);
+              break;
+            }
+          }
+          final inUse = state == 'In Use' && atm.isNotEmpty;
+          return ListTile(
+            dense: true,
+            leading: Icon(inUse ? Icons.atm : Icons.inventory_2_outlined),
+            title: Text(
+                state.isEmpty
+                    ? 'ບໍ່ພົບສະຖານະປັດຈຸບັນ'
+                    : inUse
+                        ? 'ຕອນນີ້ໃຊ້ຢູ່ ATM $atm'
+                        : 'ຕອນນີ້ບໍ່ໄດ້ໃຊ້ຢູ່ຕູ້ · $state',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: since.isEmpty ? null : Text('ຕັ້ງແຕ່ $since'),
+            trailing: inUse ? const Icon(Icons.chevron_right) : null,
+            onTap: inUse
+                ? () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => HistoryPage(atmId: atm)))
+                : null,
+          );
+        },
+      );
+
   void _reload() => setState(() {
         _f = _load();
       });
@@ -64,7 +107,8 @@ class _HistoryPageState extends State<HistoryPage> {
         base is Map ? asList(base['activities']) : <Map<String, dynamic>>[];
     final logs = asList(results[1]);
     final ev = <_Ev>[];
-    if (_byAtm && base is Map) { _stays = asList(base["stays"]);
+    if (_byAtm && base is Map) {
+      _stays = asList(base["stays"]);
       String d(DateTime? v) =>
           v == null ? '-' : v.toLocal().toString().substring(0, 16);
       for (final x in asList(base['stays'])) {
@@ -81,11 +125,12 @@ class _HistoryPageState extends State<HistoryPage> {
       final st = pick(a, ['status']);
       final bc = pick(a, ['tidBarcode', 'barcode']);
       final atm = pick(a, ['atmId']);
-      final title =
-          _byAtm ? (st == "In Use" ? "ເອົາເຂົ້າ  ·  $bc" : "$st  ·  $bc") : (atm.isEmpty ? st : '$st  ·  ATM $atm');
+      final title = _byAtm
+          ? (st == "In Use" ? "ເອົາເຂົ້າ  ·  $bc" : "$st  ·  $bc")
+          : (atm.isEmpty ? st : '$st  ·  ATM $atm');
       final remark = pick(a, ['remark', 'equipmentList']).trim();
-      ev.add(_Ev(DateTime.tryParse(pick(a, ['activityDate'])), 'status', title,
-          remark,
+      ev.add(_Ev(
+          DateTime.tryParse(pick(a, ['activityDate'])), 'status', title, remark,
           status: st, atm: atm, id: pick(a, ['activityId'])));
     }
     for (final l in logs) {
@@ -154,7 +199,9 @@ class _HistoryPageState extends State<HistoryPage> {
               DateTime.tryParse(pick(w, ['createdAt'])),
               'bill',
               'ສ້າງໃບເບີກ',
-              'ຂັ້ນ ${pick(w, ['stage'])} · ${pick(w, ['status'])} · $n ລາຍການ');
+              'ຂັ້ນ ${pick(w, ['stage'])} · ${pick(w, [
+                    'status'
+                  ])} · $n ລາຍການ');
           b.bill = no;
           b.proc = _procOf(w);
           b.closed = DateTime.tryParse(pick(w, ['closedAt']));
@@ -163,7 +210,10 @@ class _HistoryPageState extends State<HistoryPage> {
         ev.sort((a, b) => (b.at ?? zero).compareTo(a.at ?? zero));
       } catch (_) {}
     }
-    final ids = <String>{for (final e in ev) if (e.atm.isNotEmpty) e.atm};
+    final ids = <String>{
+      for (final e in ev)
+        if (e.atm.isNotEmpty) e.atm
+    };
     if (base is Map) {
       final a = pick(Map<String, dynamic>.from(base), ['atmId']);
       if (a.isNotEmpty) ids.add(a);
@@ -204,9 +254,8 @@ class _HistoryPageState extends State<HistoryPage> {
       child: Wrap(spacing: 8, runSpacing: 8, children: [
         for (final s in names)
           ChoiceChip(
-            label: Text(s.isEmpty
-                ? 'ທັງໝົດ (${_stays.length})'
-                : '$s (${count(s)})'),
+            label: Text(
+                s.isEmpty ? 'ທັງໝົດ (${_stays.length})' : '$s (${count(s)})'),
             selected: _stFilter == s,
             onSelected: (_) => setState(() => _stFilter = s),
           ),
@@ -222,7 +271,9 @@ class _HistoryPageState extends State<HistoryPage> {
 
     const hs = TextStyle(fontWeight: FontWeight.w700, fontSize: 12);
     const cs = TextStyle(fontSize: 12);
-    final rows = _stays.where((r) => _stFilter.isEmpty || _stOf(r) == _stFilter).toList()
+    final rows = _stays
+        .where((r) => _stFilter.isEmpty || _stOf(r) == _stFilter)
+        .toList()
       ..sort((a, b) => pick(b, ['dateIn']).compareTo(pick(a, ['dateIn'])));
     return cardBox(
       context,
@@ -230,7 +281,9 @@ class _HistoryPageState extends State<HistoryPage> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          columnSpacing: 24, dataRowMinHeight: 52, dataRowMaxHeight: 56,
+          columnSpacing: 24,
+          dataRowMinHeight: 52,
+          dataRowMaxHeight: 56,
           horizontalMargin: 10,
           columns: const [
             DataColumn(label: Text('Terminal', style: hs)),
@@ -241,7 +294,11 @@ class _HistoryPageState extends State<HistoryPage> {
           rows: [
             for (final r in rows)
               DataRow(cells: [
-                DataCell(Row(mainAxisSize: MainAxisSize.min, children: [typeThumb(context, pick(r, ['typeImage']), size: 40), const SizedBox(width: 8), Text(pick(r, ['tidBarcode']), style: cs)])),
+                DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+                  typeThumb(context, pick(r, ['typeImage']), size: 40),
+                  const SizedBox(width: 8),
+                  Text(pick(r, ['tidBarcode']), style: cs)
+                ])),
                 DataCell(Text(d(pick(r, ['dateIn'])), style: cs)),
                 DataCell(Text(d(pick(r, ['dateOut'])), style: cs)),
                 DataCell(Text(
@@ -291,39 +348,39 @@ class _HistoryPageState extends State<HistoryPage> {
           rows: [
             for (final r in rows)
               for (var i = 0; i < (r.bills.isEmpty ? 1 : r.bills.length); i++)
-              DataRow(cells: [
-                DataCell(Text(r.atm.isEmpty ? '-' : r.atm, style: cs)),
-                DataCell(ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                      (_atmLoc[r.atm] ?? '').isNotEmpty
-                          ? _atmLoc[r.atm]!
-                          : (r.loc.isEmpty ? '-' : r.loc),
-                      style: cs, maxLines: 2, overflow: TextOverflow.ellipsis),
-                )),
-                DataCell(Text(d(r.use), style: cs)),
-                DataCell(Text(
-                    r.bills.isEmpty ? d(r.ma) : d(r.bills[i].at),
-                    style: cs)),
-                DataCell(Text(
-                    r.bills.isEmpty ? d(r.ready) : d(r.bills[i].closed),
-                    style: cs)),
-                DataCell(Text(r.bills.isEmpty ? '-' : d(r.bills[i].at),
-                    style: cs)),
-                DataCell(
-                    r.bills.isEmpty
-                        ? Text('-', style: cs)
-                        : Text(r.bills[i].bill,
-                            style: cs.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline)),
-                    onTap: r.bills.isEmpty ? null : () => _openBill(r.bills[i])),
-                DataCell(Text(
-                    r.bills.isEmpty
-                        ? '-'
-                        : 'ສ້າງໃບເບີກ · ${r.bills[i].proc}',
-                    style: cs)),
-              ]),
+                DataRow(cells: [
+                  DataCell(Text(r.atm.isEmpty ? '-' : r.atm, style: cs)),
+                  DataCell(ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                        (_atmLoc[r.atm] ?? '').isNotEmpty
+                            ? _atmLoc[r.atm]!
+                            : (r.loc.isEmpty ? '-' : r.loc),
+                        style: cs,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                  )),
+                  DataCell(Text(d(r.use), style: cs)),
+                  DataCell(Text(r.bills.isEmpty ? d(r.ma) : d(r.bills[i].at),
+                      style: cs)),
+                  DataCell(Text(
+                      r.bills.isEmpty ? d(r.ready) : d(r.bills[i].closed),
+                      style: cs)),
+                  DataCell(Text(r.bills.isEmpty ? '-' : d(r.bills[i].at),
+                      style: cs)),
+                  DataCell(
+                      r.bills.isEmpty
+                          ? Text('-', style: cs)
+                          : Text(r.bills[i].bill,
+                              style: cs.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  decoration: TextDecoration.underline)),
+                      onTap:
+                          r.bills.isEmpty ? null : () => _openBill(r.bills[i])),
+                  DataCell(Text(
+                      r.bills.isEmpty ? '-' : 'ສ້າງໃບເບີກ · ${r.bills[i].proc}',
+                      style: cs)),
+                ]),
           ],
         ),
       ),
@@ -352,14 +409,19 @@ class _HistoryPageState extends State<HistoryPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text('ປະຫວັດ · $_id'),
+        bottom: _byAtm
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(64),
+                child: SizedBox(height: 64, child: _currentAtm())),
         actions: [
-            IconButton(
-              tooltip: _asTable ? 'ເບິ່ງແບບລາຍການ' : 'ເບິ່ງແບບຕາຕະລາງ',
-              icon: Icon(_asTable
-                  ? Icons.view_list_outlined
-                  : Icons.table_chart_outlined),
-              onPressed: () => setState(() => _asTable = !_asTable),
-            ),
+          IconButton(
+            tooltip: _asTable ? 'ເບິ່ງແບບລາຍການ' : 'ເບິ່ງແບບຕາຕະລາງ',
+            icon: Icon(_asTable
+                ? Icons.view_list_outlined
+                : Icons.table_chart_outlined),
+            onPressed: () => setState(() => _asTable = !_asTable),
+          ),
         ],
       ),
       body: Column(children: [
@@ -383,9 +445,10 @@ class _HistoryPageState extends State<HistoryPage> {
               if (s.hasError) return ErrorView(s.error!, _reload);
               final all = s.data ?? <_Ev>[];
               final cyc = _byAtm ? <_Cycle>[] : _cycles(all);
-              final tableOn = (cyc.isNotEmpty || (_byAtm && _stays.isNotEmpty)) &&
-                  _asTable &&
-                  (_filter == 'all' || _filter == 'status');
+              final tableOn =
+                  (cyc.isNotEmpty || (_byAtm && _stays.isNotEmpty)) &&
+                      _asTable &&
+                      (_filter == 'all' || _filter == 'status');
               final items = all.where((e) {
                 if (_filter != 'all' && e.kind != _filter) return false;
                 if (tableOn && e.kind == 'bill') return false;
@@ -393,7 +456,8 @@ class _HistoryPageState extends State<HistoryPage> {
               }).toList();
               return RefreshIndicator(
                 onRefresh: () async => _reload(),
-                child: (items.isEmpty && !tableOn) ? ListView(children: [
+                child: (items.isEmpty && !tableOn)
+                    ? ListView(children: [
                         const SizedBox(height: 120),
                         Center(
                             child: Text('ຍັງບໍ່ມີປະຫວັດ',
@@ -403,7 +467,13 @@ class _HistoryPageState extends State<HistoryPage> {
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         itemCount: items.length + (tableOn ? 1 : 0),
                         itemBuilder: (_, i) {
-                          if (tableOn && i == 0) return _byAtm ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_stChips(), _stayTable()]) : _cycleTable(cyc);
+                          if (tableOn && i == 0)
+                            return _byAtm
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [_stChips(), _stayTable()])
+                                : _cycleTable(cyc);
                           final e = items[tableOn ? i - 1 : i];
                           return cardBox(
                             context,
@@ -443,7 +513,6 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 }
-
 
 class _Cycle {
   final String atm, loc;
