@@ -61,7 +61,8 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
   for (final r in rows) {
     final bid = pick(r, ['branchId']);
     if (bid.isEmpty || _num(r['qty']) <= 0) continue;
-    final b = map.putIfAbsent(bid, () => _Branch(bid, pick(r, ['branchName']), pick(r, ['branchImage'])));
+    final b = map.putIfAbsent(bid,
+        () => _Branch(bid, pick(r, ['branchName']), pick(r, ['branchImage'])));
     final item = b.items.putIfAbsent(pick(r, ['productId']), () => _Item(r));
     final model = pick(r, ['modelName']);
     if (model.isNotEmpty) item.models.add(model);
@@ -72,7 +73,8 @@ List<_Branch> _group(List<Map<String, dynamic>> rows) {
 class BranchStockPage extends StatefulWidget {
   final bool embedded; // true = ຢູ່ໃນແຖບຫຼັກ (ບໍ່ມີ AppBar ຂອງຕົນເອງ)
   final List<Widget> extra; // ປຸ່ມເພີ່ມໃນແຖວເທິງ ເມື່ອ embedded
-  const BranchStockPage({this.embedded = false, this.extra = const [], super.key});
+  const BranchStockPage(
+      {this.embedded = false, this.extra = const [], super.key});
   @override
   State<BranchStockPage> createState() => _BranchStockPageState();
 }
@@ -117,10 +119,12 @@ class _BranchStockPageState extends State<BranchStockPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(title: const Text('ສະຕັອກສາຂາ'), actions: [
-        _viewToggle(() => setState(() => _asTable = !_asTable)),
-        IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
-      ]),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('ສະຕັອກສາຂາ'), actions: [
+              _viewToggle(() => setState(() => _asTable = !_asTable)),
+              IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+            ]),
       body: _wrap(FutureBuilder(
         future: _f,
         builder: (c, s) {
@@ -186,7 +190,6 @@ class _BranchStockPageState extends State<BranchStockPage> {
       )),
     );
   }
-
 
   Widget _wrap(Widget body) {
     if (!widget.embedded) return body;
@@ -395,8 +398,16 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
                         cells: [
                           DataCell(Text('${n + 1}')),
                           DataCell(_thumb(items[n].id)),
-                          DataCell(Text(items[n].name)),
-                          DataCell(Text(items[n].models.join(', '))),
+                          DataCell(SizedBox(
+                              width: MediaQuery.of(context).size.width * 0.22,
+                              child: Text(items[n].name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis))),
+                          DataCell(SizedBox(
+                              width: MediaQuery.of(context).size.width * 0.18,
+                              child: Text(items[n].models.join(', '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis))),
                           DataCell(Text(items[n].bin)),
                           DataCell(Text(_fmt(items[n].qty),
                               style: TextStyle(
