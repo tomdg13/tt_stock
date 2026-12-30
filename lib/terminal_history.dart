@@ -432,6 +432,49 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  Future<void> _openRow(dynamic row) async {
+    final code = pick(row, ['tidBarcode']);
+    final out = DateTime.tryParse(pick(row, ['dateOut']));
+    final into = DateTime.tryParse(pick(row, ['dateIn']));
+    if (pick(row, ['nextStatus']) != 'MA' || out == null) {
+      _showSwap(row);
+      return;
+    }
+    try {
+      String? no;
+      Duration? best;
+      for (final w in asList(await Api.get('/withdrawals'))) {
+        if (pick(w, ['barcode']) != code) continue;
+        final at = DateTime.tryParse(pick(w, ['createdAt']));
+        if (at == null) continue;
+        if (into != null &&
+            at.isBefore(into.subtract(const Duration(days: 1)))) {
+          continue;
+        }
+        final gap = at.difference(out).abs();
+        if (best == null || gap < best) {
+          best = gap;
+          no = pick(w, ['withdrawNo', 'id']);
+        }
+      }
+      if (!mounted) return;
+      if (no == null) {
+        _showSwap(row);
+        return;
+      }
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) =>
+                  WithdrawBillListPage(barcode: code, highlightNo: no!)));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
   Widget _stayTable() {
     String d(String s) {
       final v = DateTime.tryParse(s);
@@ -463,7 +506,7 @@ class _HistoryPageState extends State<HistoryPage> {
           ],
           rows: [
             for (final r in rows)
-              DataRow(onSelectChanged: (_) => _showSwap(r), cells: [
+              DataRow(onSelectChanged: (_) => _openRow(r), cells: [
                 DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                   typeThumb(context, pick(r, ['typeImage']), size: 40),
                   const SizedBox(width: 8),
