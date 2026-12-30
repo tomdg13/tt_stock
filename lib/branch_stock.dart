@@ -305,6 +305,91 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
         trailing: Text(state),
       );
 
+  bool _grouped = false;
+
+  Widget _groupTable(List<_Item> items) {
+    final p = pal(context);
+    final groups = <String, List<_Item>>{};
+    final titles = <String, String>{};
+    for (final i in items) {
+      var key = pick(i.row, ['parentProductId']);
+      var title = pick(i.row, ['parentName']);
+      if (key.isEmpty && pick(i.row, ['partType']) == 'FULL') {
+        key = i.id;
+        title = i.name;
+      }
+      groups.putIfAbsent(key, () => []).add(i);
+      if (title.isNotEmpty) titles[key] = title;
+    }
+    String titleOf(String k) =>
+        k.isEmpty ? 'ບໍ່ໄດ້ຜູກກັບເຄື່ອງໃຫຍ່' : titles[k] ?? k;
+    final keys = groups.keys.toList()
+      ..sort((a, b) {
+        if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+        return titleOf(a).compareTo(titleOf(b));
+      });
+    Widget line(List<Widget> c) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(children: [
+            SizedBox(width: 40, child: c[0]),
+            SizedBox(width: 60, child: c[1]),
+            Expanded(flex: 5, child: c[2]),
+            Expanded(flex: 2, child: c[3]),
+            SizedBox(
+                width: 70,
+                child: Align(alignment: Alignment.centerRight, child: c[4])),
+            const SizedBox(width: 12),
+            SizedBox(width: 60, child: c[5]),
+          ]),
+        );
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+    return Column(children: [
+      line(const [
+        Text('#', style: bold),
+        Text('ຮູບ', style: bold),
+        Text('ຊື່ອາໄຫຼ່', style: bold),
+        Text('ບ່ອນເກັບ', style: bold),
+        Text('ຈຳນວນ', style: bold),
+        Text('ຫົວໜ່ວຍ', style: bold),
+      ]),
+      Divider(height: 1, color: p.bd),
+      Expanded(
+        child: ListView(children: [
+          for (final k in keys)
+            ExpansionTile(
+              key: PageStorageKey('group_$k'),
+              initiallyExpanded: true,
+              title: Text('${titleOf(k)} (${groups[k]!.length})', style: bold),
+              children: [
+                for (final (n, i) in (groups[k]!
+                      ..sort((a, b) => a.id == k
+                          ? -1
+                          : b.id == k
+                              ? 1
+                              : a.name.compareTo(b.name)))
+                    .indexed)
+                  InkWell(
+                    onTap: () => _showUnits(i),
+                    child: line([
+                      Text('${n + 1}'),
+                      Align(
+                          alignment: Alignment.centerLeft, child: _thumb(i.id)),
+                      Text(i.name),
+                      Text(i.bin),
+                      Text(_fmt(i.qty),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: i.low ? p.bad : null)),
+                      Text(i.unit),
+                    ]),
+                  ),
+              ],
+            ),
+        ]),
+      ),
+    ]);
+  }
+
   void _showUnits(_Item item) {
     final allowed = Api.can('ATM_MANAGE');
     final future = allowed ? _units(item) : null;
@@ -369,6 +454,11 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
       ..sort((a, b) => a.name.compareTo(b.name));
     return Scaffold(
       appBar: AppBar(title: Text(widget.branch.name), actions: [
+        IconButton(
+            tooltip: 'ຈັດກຸ່ມຕາມເຄື່ອງໃຫຍ່',
+            icon: Icon(
+                _grouped ? Icons.account_tree : Icons.account_tree_outlined),
+            onPressed: () => setState(() => _grouped = !_grouped)),
         _viewToggle(() => setState(() => _asTable = !_asTable)),
       ]),
       body: Column(children: [
@@ -382,61 +472,66 @@ class _BranchItemsPageState extends State<_BranchItemsPage> {
           ),
         ),
         Expanded(
-          child: _asTable
-              ? _table(const [
-                  DataColumn(label: Text('#'), numeric: true),
-                  DataColumn(label: Text('ຮູບ')),
-                  DataColumn(label: Text('ຊື່ອາໄຫຼ່')),
-                  DataColumn(label: Text('ຮຸ່ນ')),
-                  DataColumn(label: Text('ບ່ອນເກັບ')),
-                  DataColumn(label: Text('ຈຳນວນ'), numeric: true),
-                  DataColumn(label: Text('ຫົວໜ່ວຍ')),
-                ], [
-                  for (var n = 0; n < items.length; n++)
-                    DataRow(
-                        onSelectChanged: (_) => _showUnits(items[n]),
-                        cells: [
-                          DataCell(Text('${n + 1}')),
-                          DataCell(_thumb(items[n].id)),
-                          DataCell(SizedBox(
-                              width: MediaQuery.of(context).size.width * 0.22,
-                              child: Text(items[n].name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis))),
-                          DataCell(SizedBox(
-                              width: MediaQuery.of(context).size.width * 0.18,
-                              child: Text(items[n].models.join(', '),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis))),
-                          DataCell(Text(items[n].bin)),
-                          DataCell(Text(_fmt(items[n].qty),
+          child: _grouped
+              ? _groupTable(items)
+              : _asTable
+                  ? _table(const [
+                      DataColumn(label: Text('#'), numeric: true),
+                      DataColumn(label: Text('ຮູບ')),
+                      DataColumn(label: Text('ຊື່ອາໄຫຼ່')),
+                      DataColumn(label: Text('ຮຸ່ນ')),
+                      DataColumn(label: Text('ບ່ອນເກັບ')),
+                      DataColumn(label: Text('ຈຳນວນ'), numeric: true),
+                      DataColumn(label: Text('ຫົວໜ່ວຍ')),
+                    ], [
+                      for (var n = 0; n < items.length; n++)
+                        DataRow(
+                            onSelectChanged: (_) => _showUnits(items[n]),
+                            cells: [
+                              DataCell(Text('${n + 1}')),
+                              DataCell(_thumb(items[n].id)),
+                              DataCell(SizedBox(
+                                  width:
+                                      MediaQuery.of(context).size.width * 0.22,
+                                  child: Text(items[n].name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis))),
+                              DataCell(SizedBox(
+                                  width:
+                                      MediaQuery.of(context).size.width * 0.18,
+                                  child: Text(items[n].models.join(', '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis))),
+                              DataCell(Text(items[n].bin)),
+                              DataCell(Text(_fmt(items[n].qty),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: items[n].low ? p.bad : null))),
+                              DataCell(Text(items[n].unit)),
+                            ]),
+                    ])
+                  : ListView.separated(
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) =>
+                          Divider(height: 1, color: p.bd),
+                      itemBuilder: (c, n) {
+                        final i = items[n];
+                        return ListTile(
+                          onTap: () => _showUnits(i),
+                          leading: _thumb(i.id),
+                          title: Text(i.name),
+                          subtitle: Text([
+                            i.models.join(', '),
+                            if (i.bin.isNotEmpty) 'ບ່ອນເກັບ ${i.bin}',
+                          ].where((t) => t.isNotEmpty).join(' • ')),
+                          trailing: Text('${_fmt(i.qty)} ${i.unit}',
                               style: TextStyle(
+                                  fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: items[n].low ? p.bad : null))),
-                          DataCell(Text(items[n].unit)),
-                        ]),
-                ])
-              : ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: p.bd),
-                  itemBuilder: (c, n) {
-                    final i = items[n];
-                    return ListTile(
-                      onTap: () => _showUnits(i),
-                      leading: _thumb(i.id),
-                      title: Text(i.name),
-                      subtitle: Text([
-                        i.models.join(', '),
-                        if (i.bin.isNotEmpty) 'ບ່ອນເກັບ ${i.bin}',
-                      ].where((t) => t.isNotEmpty).join(' • ')),
-                      trailing: Text('${_fmt(i.qty)} ${i.unit}',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: i.low ? p.bad : null)),
-                    );
-                  },
-                ),
+                                  color: i.low ? p.bad : null)),
+                        );
+                      },
+                    ),
         ),
       ]),
     );
