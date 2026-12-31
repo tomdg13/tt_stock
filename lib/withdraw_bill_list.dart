@@ -50,10 +50,7 @@ const _kGroupOrder = <String, int>{
 class WithdrawBillListPage extends StatefulWidget {
   final String barcode, atmId, highlightNo;
   const WithdrawBillListPage(
-      {super.key,
-      this.barcode = '',
-      this.atmId = '',
-      this.highlightNo = ''});
+      {super.key, this.barcode = '', this.atmId = '', this.highlightNo = ''});
   @override
   State<WithdrawBillListPage> createState() => _WithdrawBillListPageState();
 }
@@ -164,8 +161,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     if (_range != null) {
       final d = _created(w);
       if (d == null) return false;
-      final from = DateTime(_range!.start.year, _range!.start.month,
-          _range!.start.day);
+      final from =
+          DateTime(_range!.start.year, _range!.start.month, _range!.start.day);
       final to = DateTime(_range!.end.year, _range!.end.month, _range!.end.day)
           .add(const Duration(days: 1));
       if (d.isBefore(from) || !d.isBefore(to)) return false;
@@ -190,7 +187,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
   int _cmp(Map<String, dynamic> a, Map<String, dynamic> b) {
     int r;
     if (_sortKey == 'no') {
-      r = '${a['withdrawNo'] ?? a['id']}'.compareTo('${b['withdrawNo'] ?? b['id']}');
+      r = '${a['withdrawNo'] ?? a['id']}'
+          .compareTo('${b['withdrawNo'] ?? b['id']}');
     } else if (_sortKey == 'branch') {
       r = '${a['branchName'] ?? ''}'.compareTo('${b['branchName'] ?? ''}');
     } else if (_sortKey == 'barcode') {
@@ -200,7 +198,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     } else if (_sortKey == 'items') {
       r = _count(a).compareTo(_count(b));
     } else if (_sortKey == 'stage') {
-      r = (_kGroupOrder[_group(a)] ?? 9).compareTo(_kGroupOrder[_group(b)] ?? 9);
+      r = (_kGroupOrder[_group(a)] ?? 9)
+          .compareTo(_kGroupOrder[_group(b)] ?? 9);
     } else {
       final da = _created(a)?.millisecondsSinceEpoch ?? 0;
       final db = _created(b)?.millisecondsSinceEpoch ?? 0;
@@ -354,7 +353,9 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                   onChanged: (v) => setState(() => _sortKey = v ?? 'date'),
                 ),
                 IconButton(
-                  tooltip: _asc ? 'ນ້ອຍ → ໃຫຍ່ / ເກົ່າ → ໃໝ່' : 'ໃຫຍ່ → ນ້ອຍ / ໃໝ່ → ເກົ່າ',
+                  tooltip: _asc
+                      ? 'ນ້ອຍ → ໃຫຍ່ / ເກົ່າ → ໃໝ່'
+                      : 'ໃຫຍ່ → ນ້ອຍ / ໃໝ່ → ເກົ່າ',
                   visualDensity: VisualDensity.compact,
                   icon: Icon(_asc ? Icons.arrow_upward : Icons.arrow_downward),
                   onPressed: () => setState(() => _asc = !_asc),
@@ -370,7 +371,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                     items: const [
                       DropdownMenuItem(value: 'status', child: Text('ສະຖານະ')),
                       DropdownMenuItem(value: 'branch', child: Text('ສາຂາ')),
-                      DropdownMenuItem(value: 'barcode', child: Text('Terminal')),
+                      DropdownMenuItem(
+                          value: 'barcode', child: Text('Terminal')),
                       DropdownMenuItem(value: 'atm', child: Text('ATM')),
                       DropdownMenuItem(value: 'month', child: Text('ເດືອນ')),
                     ],
@@ -473,6 +475,58 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     return sg >= 2 ? 'ຂັ້ນ $sg' : st;
   }
 
+  void _showItems(Map<String, dynamic> w) {
+    final items = w['items'] is List ? w['items'] as List : const [];
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.7),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              title: Text('ໃບເບີກ ${w['withdrawNo'] ?? w['id']}',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                  '${w['barcode'] ?? ''} • ATM ${w['atmId'] ?? '-'} • ${_when(w['createdAt'])}'),
+              trailing: _docChip(w),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                if (items.isEmpty)
+                  const ListTile(title: Text('ບໍ່ມີລາຍການອາໄຫຼ່')),
+                for (final i in items)
+                  ListTile(
+                    leading: const Icon(Icons.build_outlined),
+                    title: Text('${i['productName'] ?? i['productId']}'),
+                    subtitle: Text(
+                        'ໃຊ້ ${i['qtyUsed'] ?? 0} • ສົ່ງຄືນ ${i['qtyReturned'] ?? 0}'),
+                    trailing: Text('× ${i['qty'] ?? 0}',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('ເປີດໃບເບີກ'),
+                onPressed: () {
+                  Navigator.pop(c);
+                  _open(w);
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _listRow(Map<String, dynamic> w) {
     final n = _count(w);
     final hl = widget.highlightNo.isNotEmpty &&
@@ -500,7 +554,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
         _docChip(w),
         const Icon(Icons.chevron_right),
       ]),
-      onTap: () => _open(w),
+      onTap: () => _showItems(w),
     );
     if (!hl) return tile;
     return Container(
@@ -559,8 +613,8 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
     }
     final keys = m.keys.toList();
     if (_groupBy == 'status') {
-      keys.sort((a, b) =>
-          (_kGroupOrder[a] ?? 9).compareTo(_kGroupOrder[b] ?? 9));
+      keys.sort(
+          (a, b) => (_kGroupOrder[a] ?? 9).compareTo(_kGroupOrder[b] ?? 9));
     } else if (_groupBy == 'month') {
       keys.sort((a, b) => b.compareTo(a));
     } else {
@@ -618,7 +672,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
         rows: [
           for (final w in rows)
             DataRow(
-              onSelectChanged: (_) => _open(w),
+              onSelectChanged: (_) => _showItems(w),
               cells: [
                 DataCell(Text('${w['withdrawNo'] ?? w['id']}')),
                 DataCell(Text(_when(w['createdAt']))),
@@ -670,8 +724,7 @@ class _WithdrawBillListPageState extends State<WithdrawBillListPage> {
                   padding: const EdgeInsets.all(24),
                   children: [
                     Text('${snap.error}'),
-                    TextButton(
-                        onPressed: _reload, child: const Text('ລອງໃໝ່')),
+                    TextButton(onPressed: _reload, child: const Text('ລອງໃໝ່')),
                   ]);
             }
             final all = snap.data ?? [];
